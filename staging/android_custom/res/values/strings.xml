@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_next_pair_label">Следующая пара</string>
+    <string name="widget_current_label">Текущая пара</string>
+    <string name="widget_today_label">Расписание на сегодня</string>
+    <string name="widget_upcoming_label">Ближайшие занятия</string>
+    <string name="widget_no_data">Нет данных · откройте приложение</string>
+    <string name="widget_next_pair_desc">Виджет «Следующая пара»</string>
+    <string name="widget_current_desc">Виджет «Текущая пара»</string>
+    <string name="widget_today_desc">Виджет «Расписание на сегодня»</string>
+    <string name="widget_upcoming_desc">Виджет «Ближайшие занятия»</string>
+</resources>

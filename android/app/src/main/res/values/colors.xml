@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nhtk_widget_text_primary">#FFFFFF</color>
+    <color name="nhtk_widget_text_secondary">#A9B6BF</color>
+    <color name="nhtk_widget_accent">#7ADCE4</color>
+    <color name="nhtk_widget_amber">#FFC24D</color>
+</resources>
