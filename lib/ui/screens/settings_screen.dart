@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/constants.dart';
+import '../../core/network/idna.dart';
 import '../../core/tz.dart';
 import '../../notifications/notification_service.dart';
 import '../../providers.dart';
@@ -19,9 +21,9 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final auth = ref.watch(authProvider).value;
-    final settings = ref.watch(settingsProvider).value ?? const AppSettingsData();
+    final group = ref.watch(selectedGroupProvider).value;
+    final settings =
+        ref.watch(settingsProvider).value ?? const AppSettingsData();
     final lastSync = ref.watch(lastSyncInfoProvider).value;
     final syncStatus = ref.watch(syncStatusProvider);
 
@@ -30,49 +32,27 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          _SectionTitle('Аккаунт'),
+          const _SectionTitle('Учебная группа'),
           Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.person_outline_rounded),
-                  title: Text(auth?.fullName ?? '—'),
-                  subtitle: Text(auth?.login ?? 'Личный кабинет Moodle'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.groups_rounded),
-                  title: const Text('Учебная группа'),
-                  subtitle: Text(auth?.groupCode ?? '—'),
-                  trailing: TextButton(
-                    onPressed: () async {
-                      await Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const GroupPickScreen(fromSettings: true)));
-                    },
-                    child: const Text('Сменить'),
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.sync_lock_rounded),
-                  title: const Text('Повторная авторизация'),
-                  subtitle: Text(
-                    auth?.authMethod == 'session'
-                        ? 'Вход через веб-сессию'
-                        : 'Вход через мобильный токен',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _revalidate(context, ref),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.logout_rounded),
-                  title: const Text('Выйти из аккаунта'),
-                  onTap: () => _confirmLogout(context, ref),
-                ),
-              ],
+            child: ListTile(
+              leading: const Icon(Icons.groups_rounded),
+              title: const Text('Текущая группа'),
+              subtitle: Text(group ?? 'Не выбрана'),
+              trailing: TextButton(
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<String>(
+                      builder: (_) =>
+                          const GroupPickScreen(fromSettings: true),
+                    ),
+                  );
+                },
+                child: const Text('Сменить'),
+              ),
             ),
           ),
 
-          _SectionTitle('Синхронизация'),
+          const _SectionTitle('Синхронизация'),
           Card(
             child: Column(
               children: [
@@ -86,8 +66,9 @@ class SettingsScreen extends ConsumerWidget {
                   title: const Text('Обновить расписание сейчас'),
                   onTap: syncStatus.running
                       ? null
-                      : () =>
-                          ref.read(syncStatusProvider.notifier).runSync(force: true),
+                      : () => ref
+                          .read(syncStatusProvider.notifier)
+                          .runSync(force: true),
                 ),
                 ListTile(
                   leading: const Icon(Icons.timer_outlined),
@@ -114,7 +95,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _SectionTitle('Уведомления'),
+          const _SectionTitle('Уведомления'),
           Card(
             child: Column(
               children: [
@@ -205,7 +186,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _SectionTitle('Оформление'),
+          const _SectionTitle('Оформление'),
           Card(
             child: Column(
               children: [
@@ -224,7 +205,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _SectionTitle('Данные'),
+          const _SectionTitle('Данные'),
           Card(
             child: Column(
               children: [
@@ -233,7 +214,9 @@ class SettingsScreen extends ConsumerWidget {
                   title: const Text('История изменений расписания'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ChangesScreen()),
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ChangesScreen(),
+                    ),
                   ),
                 ),
                 ListTile(
@@ -244,14 +227,9 @@ class SettingsScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.link_rounded),
                   title: const Text('Сайт расписания колледжа'),
-                  subtitle: const Text('расписание.нхтк.рф'),
-                  onTap: () => _openUrl(context, 'https://расписание.нхтк.рф/'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.link_rounded),
-                  title: const Text('Платформа Moodle колледжа'),
-                  subtitle: const Text('do.nhtk-edu.ru'),
-                  onTap: () => _openUrl(context, 'https://do.nhtk-edu.ru/'),
+                  subtitle: const Text(AppConstants.scheduleDisplayHost),
+                  onTap: () =>
+                      _openUrl(context, '${AppConstants.scheduleBaseUrl}/'),
                 ),
                 ListTile(
                   leading: const Icon(Icons.info_outline_rounded),
@@ -259,14 +237,16 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => showAboutDialog(
                     context: context,
                     applicationName: 'Расписание НХТК',
-                    applicationVersion: '1.0.0',
+                    applicationVersion: '1.1.0',
                     applicationIcon:
                         const Icon(Icons.school_rounded, size: 40),
                     children: const [
                       Text(
-                        'Персональное расписание занятий НХТК им. Д. И. Менделеева '
+                        'Расписание занятий НХТК им. Д. И. Менделеева '
                         'с системными виджетами и напоминаниями.\n\n'
-                        'Данные берутся с официального сайта расписания колледжа.',
+                        'Данные загружаются напрямую с официального сайта '
+                        'расписания колледжа при любом подключении к интернету '
+                        '(любой Wi-Fi или мобильные данные).',
                       ),
                     ],
                   ),
@@ -298,48 +278,6 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _revalidate(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Проверяем авторизацию...')),
-    );
-    final ok = await ref.read(authProvider.notifier).revalidate();
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(ok
-            ? 'Авторизация действительна.'
-            : 'Не удалось подтвердить вход. Попробуйте выйти и войти заново.'),
-      ),
-    );
-  }
-
-  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Выйти из аккаунта?'),
-        content: const Text(
-          'Сохранённое расписание и настройки останутся на устройстве, '
-          'но данные авторизации будут удалены.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Выйти'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await ref.read(authProvider.notifier).logout();
-    }
-  }
-
   Future<void> _pickInterval(
       BuildContext context, WidgetRef ref, AppSettingsData settings) async {
     final selected = await showModalBottomSheet<SyncInterval>(
@@ -352,8 +290,8 @@ class SettingsScreen extends ConsumerWidget {
             const Padding(
               padding: EdgeInsets.all(12),
               child: Text(
-                  'Интервал фоновой синхронизации',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                'Интервал фоновой синхронизации',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
               ),
             ),
             for (final v in SyncInterval.values)
@@ -381,13 +319,12 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _exportDb(BuildContext context, WidgetRef ref) async {
     try {
       final db = ref.read(dbProvider);
-      final copy =
-          await db.exportCopy('nhtk_schedule_export.sqlite');
+      final copy = await db.exportCopy('nhtk_schedule_export.sqlite');
       await Share.shareXFiles(
         [XFile(copy.path)],
         text: 'База данных приложения «Расписание НХТК»',
       );
-    } catch (e) {
+    } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -398,7 +335,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _openUrl(BuildContext context, String url) async {
-    final uri = Uri.tryParse(url);
+    final uri = Uri.tryParse(normalizeUrlString(url));
     if (uri == null) return;
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);

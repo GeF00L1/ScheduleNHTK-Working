@@ -163,8 +163,7 @@ class _DayViewState extends ConsumerState<_DayView> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = ref.watch(authProvider).value;
-    final group = auth?.groupCode;
+    final group = ref.watch(selectedGroupProvider).value;
     if (group == null) {
       return const Center(child: Text('Группа не выбрана.'));
     }
@@ -361,8 +360,7 @@ class _WeekViewState extends ConsumerState<_WeekView> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = ref.watch(authProvider).value;
-    final group = auth?.groupCode;
+    final group = ref.watch(selectedGroupProvider).value;
     if (group == null) {
       return const Center(child: Text('Группа не выбрана.'));
     }

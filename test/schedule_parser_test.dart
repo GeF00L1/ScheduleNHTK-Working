@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:nhtk_schedule/core/constants.dart';
+import 'package:nhtk_schedule/core/network/idna.dart';
 import 'package:nhtk_schedule/core/tz.dart';
 import 'package:nhtk_schedule/schedule/models.dart';
 import 'package:nhtk_schedule/schedule/schedule_parser.dart';
@@ -47,6 +49,36 @@ void main() {
       expect(period.start!.year, 2026);
       expect(period.end!.day, 26);
       expect(period.end!.month, 12);
+    });
+
+    test('разбирает заголовок периода на стыке двух лет', () {
+      const title =
+          'Расписание занятий 7 декабря 2026 г. — 10 марта 2027 г.';
+      final start = ScheduleParser.parsePeriodStartFromText(title);
+      final end = ScheduleParser.parsePeriodEndFromText(title);
+      expect(start, DateTime(2026, 12, 7));
+      expect(end, DateTime(2027, 3, 10));
+    });
+  });
+
+  group('IDNA / Punycode — корректная работа в любых сетях', () {
+    test('scheduleBaseUrl содержит валидный ASCII Punycode хост', () {
+      final uri = Uri.parse(AppConstants.scheduleBaseUrl);
+      expect(uri.host, 'xn--80aapkb3algkc.xn--j1afpl.xn--p1ai');
+      expect(uri.host.codeUnits.every((c) => c < 0x80), isTrue);
+    });
+
+    test('преобразует кириллический домен и percent-encoded хост в Punycode', () {
+      expect(
+        domainToAscii('расписание.нхтк.рф'),
+        'xn--80aapkb3algkc.xn--j1afpl.xn--p1ai',
+      );
+      final rawDartUri = Uri.parse(
+        'https://расписание.нхтк.рф/%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D1%8B.html',
+      );
+      final normalized = normalizeUri(rawDartUri);
+      expect(normalized.host, 'xn--80aapkb3algkc.xn--j1afpl.xn--p1ai');
+      expect(normalized.path, '/%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D1%8B.html');
     });
   });
 

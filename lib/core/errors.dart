@@ -23,8 +23,10 @@ class NetworkError extends AppError {
           message ?? 'Нет подключения к интернету. Проверьте соединение.',
           originalMessage,
         );
+
   /// Адрес, к которому пытались подключиться.
   final String? remoteAddress;
+
   /// Порт, к которому пытались подключиться.
   final int? remotePort;
 
@@ -32,17 +34,19 @@ class NetworkError extends AppError {
   String toString() {
     final parts = <String>[];
     if (originalMessage != null) parts.add('($originalMessage)');
-    if (remoteAddress != null) parts.add('[${remoteAddress}:${remotePort ?? '?'}]');
+    if (remoteAddress != null) {
+      parts.add('[$remoteAddress:${remotePort ?? '?'}]');
+    }
     final suffix = parts.isNotEmpty ? ' ${parts.join(' ')}' : '';
     return '$runtimeType: $userMessage$suffix';
   }
 }
 
-/// Ошибка SSL/TLS сертификата (сайт использует самоподписанный или недоверенный сертификат).
+/// Ошибка SSL/TLS сертификата.
 class SslError extends AppError {
   SslError([String? message])
       : super(message ??
-            'Ошибка защищённого соединения (SSL). Сайт колледжа использует недоверенный сертификат.');
+            'Ошибка защищённого соединения (SSL) с сайтом расписания.');
 }
 
 /// Сервер колледжа ответил ошибкой или недоступен.
@@ -59,67 +63,47 @@ class ParseError extends AppError {
             'Не удалось прочитать страницу расписания. Возможно, сайт колледжа изменился.');
 }
 
-/// Неверный логин или пароль.
-class AuthInvalidCredentials extends AppError {
-  AuthInvalidCredentials()
-      : super('Неверный логин или пароль. Проверьте данные и попробуйте снова. '
-            'Логин — это имя пользователя Moodle, обычно не ФИО.');
-}
-
-/// Токен/сессия истекли или отозваны — нужен повторный вход.
-class AuthTokenInvalid extends AppError {
-  AuthTokenInvalid([String? message])
-      : super(message ?? 'Сессия истекла. Войдите в аккаунт заново.');
-}
-
-/// Прочая ошибка авторизации.
-class AuthError extends AppError {
-  AuthError([String? message])
-      : super(message ?? 'Не удалось войти в аккаунт колледжа.');
-}
-
 /// Превышено время ожидания ответа.
 class TimeoutError extends AppError {
   TimeoutError([String? message])
       : super(message ?? 'Сервер долго не отвечает. Проверьте соединение.');
 }
 
-/// Преобразование dio-исключения в понятную ошибку приложения.
+/// Преобразование исключения в понятную ошибку приложения.
 AppError mapException(Object e) {
   if (e is AppError) return e;
   if (e is DioExceptionAdapter) return e.error;
   final type = e.runtimeType.toString();
+  final raw = e.toString();
   final isSsl = type.contains('HandshakeException') ||
       type.contains('Handshake') ||
-      e.toString().contains('certificate') ||
-      e.toString().contains('SSL') ||
-      e.toString().contains('TLS');
+      raw.contains('certificate') ||
+      raw.contains('SSL') ||
+      raw.contains('TLS');
   if (type.contains('SocketException') ||
       type.contains('NetworkException') ||
       type.contains('ConnectionError')) {
-    if (isSsl) return SslError(e.toString());
-    return NetworkError(message: e.toString(), originalMessage: e.toString());
+    if (isSsl) return SslError();
+    return NetworkError(originalMessage: raw);
   }
   if (type.contains('TimeoutException') || type.contains('Timeout')) {
-    return TimeoutError(e.toString());
+    return TimeoutError();
   }
   if (type.contains('DioException')) {
-    final dioType = e.toString();
-    if (dioType.contains('connectionTimeout') ||
-        dioType.contains('receiveTimeout') ||
-        dioType.contains('sendTimeout')) {
-      return TimeoutError(dioType);
+    if (raw.contains('connectionTimeout') ||
+        raw.contains('receiveTimeout') ||
+        raw.contains('sendTimeout')) {
+      return TimeoutError();
     }
-    if (dioType.contains('connectionError') ||
-        dioType.contains('SocketException')) {
-      if (isSsl) return SslError(dioType);
-      return NetworkError(message: dioType, originalMessage: dioType);
+    if (raw.contains('connectionError') || raw.contains('SocketException')) {
+      if (isSsl) return SslError();
+      return NetworkError(originalMessage: raw);
     }
-    if (dioType.contains('badResponse')) return ServerError(dioType);
-    if (isSsl) return SslError(dioType);
-    return NetworkError(message: dioType, originalMessage: dioType);
+    if (raw.contains('badResponse')) return ServerError();
+    if (isSsl) return SslError();
+    return NetworkError(originalMessage: raw);
   }
-  return ServerError('Произошла непредвиденная ошибка: $type');
+  return ServerError('Произошла непредвиденная ошибка ($type).');
 }
 
 /// Обёртка, чтобы не тянуть dio в домен: хранит уже готовую AppError.

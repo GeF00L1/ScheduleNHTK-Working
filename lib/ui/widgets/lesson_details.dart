@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/network/idna.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../schedule/models.dart';
@@ -101,7 +102,8 @@ class _LessonDetails extends StatelessWidget {
           if (lesson.subjectLink != null)
             FilledButton.icon(
               onPressed: () async {
-                final uri = Uri.tryParse(lesson.subjectLink!);
+                final uri =
+                    Uri.tryParse(normalizeUrlString(lesson.subjectLink!));
                 if (uri == null) return;
                 try {
                   await launchUrl(uri, mode: LaunchMode.externalApplication);

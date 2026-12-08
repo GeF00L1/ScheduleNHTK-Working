@@ -1,7 +1,7 @@
 name: nhtk_schedule
-description: Персональное расписание НХТК им. Д. И. Менделеева — реальное расписание с сайта колледжа, виджеты, напоминания.
+description: Расписание НХТК им. Д. И. Менделеева — реальное расписание с сайта колледжа без авторизации, виджеты и напоминания.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -17,8 +17,6 @@ dependencies:
 
   # Сеть
   dio: ^5.7.0
-  cookie_jar: ^4.0.8
-  dio_cookie_manager: ^3.1.1
 
   # Парсинг расписания (официальные страницы сайта колледжа)
   html: ^0.15.4
@@ -29,9 +27,8 @@ dependencies:
   path_provider: ^2.1.4
   path: ^1.9.0
 
-  # Настройки и безопасное хранение
+  # Настройки
   shared_preferences: ^2.3.2
-  flutter_secure_storage: ^9.2.2
 
   # Уведомления
   flutter_local_notifications: ^17.2.2
