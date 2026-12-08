@@ -8,20 +8,25 @@ import 'package:nhtk_schedule/ui/widgets/lesson_card.dart';
 
 void main() {
   setUpAll(ensureTimezones);
+
   Lesson buildLongLesson() {
     return Lesson(
-      groupCode: '18.12.131',
-      dayKey: '2026-12-08',
       startMs: DateTime.utc(2026, 12, 8, 1, 30).millisecondsSinceEpoch,
       endMs: DateTime.utc(2026, 12, 8, 3, 5).millisecondsSinceEpoch,
       pairNo: 1,
+      timeText: '8:30–10:05',
       subject:
           'МДК 02.01 Управление качеством и автоматизированные системы химического производства',
-      rooms: const ['110 (лаб. корпус)', '215а'],
-      teachers: const ['Иванова Елена Сергеевна', 'Петров А.В.'],
+      rooms: const [
+        RoomRef(name: '110 (лаб. корпус)'),
+        RoomRef(name: '215а'),
+      ],
+      teachers: const [
+        TeacherRef(name: 'Иванова Елена Сергеевна'),
+        TeacherRef(name: 'Петров А.В.'),
+      ],
       markers: const ['1 п/г', 'практика'],
-      sourceTag: 'current',
-      fetchedAtMs: 0,
+      rowHash: 'test-hash-1',
     );
   }
 
