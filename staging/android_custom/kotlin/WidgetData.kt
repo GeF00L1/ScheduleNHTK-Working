@@ -1,9 +1,12 @@
-package ru.nhtk.schedule.widget
+package ru.nhtk.nhtk_schedule.widget
 
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 /** Одно занятие в снапшоте для виджетов. */
 data class WLesson(
@@ -60,7 +63,7 @@ data class WSnapshot(
             if (!file.exists()) return null
             return try {
                 parse(file.readText())
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
         }
@@ -76,7 +79,7 @@ data class WSnapshot(
                 today = today,
                 upcoming = upcoming
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
 
@@ -112,14 +115,16 @@ data class WSnapshot(
     }
 }
 
-/** Форматирование «через …» для обратного отсчёта. */
+/** Форматирование времени (пояс колледжа Asia/Novosibirsk) и обратного отсчёта. */
 object WidgetText {
+    val collegeTz: TimeZone = TimeZone.getTimeZone("Asia/Novosibirsk")
+
     fun hhmm(ms: Long): String {
-        val cal = java.util.Calendar.getInstance()
+        val cal = Calendar.getInstance(collegeTz)
         cal.timeInMillis = ms
-        val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
-        val m = cal.get(java.util.Calendar.MINUTE)
-        return String.format("%02d:%02d", h, m)
+        val h = cal.get(Calendar.HOUR_OF_DAY)
+        val m = cal.get(Calendar.MINUTE)
+        return String.format(Locale.US, "%02d:%02d", h, m)
     }
 
     fun timeRange(lesson: WLesson): String = "${hhmm(lesson.startMs)}–${hhmm(lesson.endMs)}"
@@ -133,7 +138,7 @@ object WidgetText {
         val hours = minutes / 60
         val rest = minutes % 60
         if (hours < 24) {
-            return if (rest == 0) "через $hours ч" else "через $hours ч $rest мин"
+            return if (rest == 0L) "через $hours ч" else "через $hours ч $rest мин"
         }
         val days = hours / 24
         return if (days == 1L) "через день" else "через $days дн."

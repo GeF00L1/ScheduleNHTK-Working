@@ -1,4 +1,4 @@
-/// Экран выбора учебной группы.
+/// Экран выбора учебной группы с адаптивной сеткой под разную ширину экрана.
 library;
 
 import 'dart:async';
@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/errors.dart';
 import '../../providers.dart';
 import '../../schedule/schedule_parser.dart';
+import '../responsive.dart';
 
 class GroupPickScreen extends ConsumerStatefulWidget {
   const GroupPickScreen({super.key, this.fromSettings = false});
@@ -31,7 +32,6 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
   void initState() {
     super.initState();
     _load();
-    // Если экран открыли без сети, автоматически подгружаем список при появлении интернета.
     ref.listenManual(connectivityProvider, (prev, next) {
       final online = next.value ?? false;
       if (online && _error != null && !_loading) {
@@ -56,7 +56,6 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
             _loading = false;
           });
         }
-        // Тихо обновим список групп с сайта в фоне.
         unawaited(_refreshGroupsSilently());
         return;
       }
@@ -115,13 +114,11 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
   Future<void> _select(String code) async {
     setState(() => _saving = true);
     await ref.read(selectedGroupProvider.notifier).setGroup(code);
-    // Обновляем все зависимые данные
     ref.invalidate(dayLessonsProvider);
     ref.invalidate(weekLessonsProvider);
     ref.invalidate(periodInfoProvider);
     ref.invalidate(recentChangesProvider);
     ref.invalidate(lastSyncInfoProvider);
-    // Мгновенно запускаем синхронизацию, обновляем виджеты и напоминания под новую группу
     unawaited(ref.read(syncStatusProvider.notifier).runSync());
     if (!mounted) return;
     if (widget.fromSettings) {
@@ -134,6 +131,9 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final layout = ScreenLayout.of(context);
+    final marginH = layout.horizontalMargin;
+    final columns = layout.groupGridColumns;
     final currentGroup = ref.watch(selectedGroupProvider).value;
 
     final filtered = _groups
@@ -155,108 +155,159 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
             ),
           ],
         ),
-        body: _loading && _groups.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.wifi_off_rounded, size: 52),
-                          const SizedBox(height: 12),
-                          Text(_error!, textAlign: TextAlign.center),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: () => _load(forceRefresh: true),
-                            icon: const Icon(Icons.refresh_rounded),
-                            label: const Text('Повторить'),
-                          ),
-                        ],
+        body: ResponsiveBody(
+          maxWidth: 960,
+          child: _loading && _groups.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.wifi_off_rounded, size: 52),
+                            const SizedBox(height: 12),
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: () => _load(forceRefresh: true),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Повторить'),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  )
-                : Column(
-                    children: [
-                      if (!widget.fromSettings)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Выберите свою учебную группу — расписание загрузится автоматически без входа в аккаунт.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                    )
+                  : Column(
+                      children: [
+                        if (!widget.fromSettings)
+                          Padding(
+                            padding:
+                                EdgeInsets.fromLTRB(marginH + 4, 8, marginH + 4, 0),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Выберите свою учебную группу — расписание загрузится автоматически без входа в аккаунт.',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: TextField(
-                          onChanged: (v) => setState(() => _query = v),
-                          decoration: const InputDecoration(
-                            hintText: 'Поиск группы, например 18.12.131',
-                            prefixIcon: Icon(Icons.search_rounded),
+                        Padding(
+                          padding:
+                              EdgeInsets.fromLTRB(marginH, 12, marginH, 4),
+                          child: TextField(
+                            onChanged: (v) => setState(() => _query = v),
+                            decoration: const InputDecoration(
+                              hintText: 'Поиск группы, например 18.12.131',
+                              prefixIcon: Icon(Icons.search_rounded),
+                            ),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Найдено групп: ${filtered.length}',
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                        Padding(
+                          padding:
+                              EdgeInsets.symmetric(horizontal: marginH + 4),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Найдено групп: ${filtered.length}',
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
                           ),
                         ),
-                      ),
-                      if (_loading)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 4),
-                          child: LinearProgressIndicator(minHeight: 2),
+                        if (_loading)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 4),
+                            child: LinearProgressIndicator(minHeight: 2),
+                          ),
+                        Expanded(
+                          child: columns > 1
+                              ? GridView.builder(
+                                  padding: EdgeInsets.fromLTRB(
+                                      marginH, 8, marginH, 16),
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: columns,
+                                    mainAxisExtent: 58,
+                                    crossAxisSpacing: 10,
+                                    mainAxisSpacing: 8,
+                                  ),
+                                  itemCount: filtered.length,
+                                  itemBuilder: (context, i) => _GroupTile(
+                                    code: filtered[i],
+                                    isSelected: filtered[i] == currentGroup,
+                                    saving: _saving,
+                                    inGrid: true,
+                                    onTap: () => _select(filtered[i]),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  itemCount: filtered.length,
+                                  itemBuilder: (context, i) => _GroupTile(
+                                    code: filtered[i],
+                                    isSelected: filtered[i] == currentGroup,
+                                    saving: _saving,
+                                    inGrid: false,
+                                    onTap: () => _select(filtered[i]),
+                                  ),
+                                ),
                         ),
-                      Expanded(
-                        child: ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          itemCount: filtered.length,
-                          itemBuilder: (context, i) {
-                            final code = filtered[i];
-                            final isSelected = code == currentGroup;
-                            return ListTile(
-                              selected: isSelected,
-                              leading: Icon(
-                                Icons.groups_rounded,
-                                color: scheme.primary,
-                              ),
-                              title: Text(
-                                code,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              trailing: _saving
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2),
-                                    )
-                                  : Icon(
-                                      isSelected
-                                          ? Icons.check_circle_rounded
-                                          : Icons.chevron_right_rounded,
-                                      color: isSelected ? scheme.primary : null,
-                                    ),
-                              onTap: _saving ? null : () => _select(code),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+        ),
       ),
+    );
+  }
+}
+
+class _GroupTile extends StatelessWidget {
+  const _GroupTile({
+    required this.code,
+    required this.isSelected,
+    required this.saving,
+    required this.inGrid,
+    required this.onTap,
+  });
+
+  final String code;
+  final bool isSelected;
+  final bool saving;
+  final bool inGrid;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tile = ListTile(
+      selected: isSelected,
+      shape: inGrid
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))
+          : null,
+      leading: Icon(Icons.groups_rounded, color: scheme.primary),
+      title: Text(code, style: const TextStyle(fontWeight: FontWeight.w600)),
+      trailing: saving
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(
+              isSelected
+                  ? Icons.check_circle_rounded
+                  : Icons.chevron_right_rounded,
+              color: isSelected ? scheme.primary : null,
+            ),
+      onTap: saving ? null : onTap,
+    );
+
+    if (!inGrid) return tile;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Center(child: tile),
     );
   }
 }

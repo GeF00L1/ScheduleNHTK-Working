@@ -9,6 +9,7 @@ import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../providers.dart';
 import '../../schedule/models.dart';
+import '../responsive.dart';
 import '../widgets/lesson_card.dart';
 import '../widgets/lesson_details.dart';
 import 'group_pick_screen.dart';
@@ -22,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
     final nowMs = ref.watch(nowTickerProvider).value ?? nowInCollegeTzMs();
     final todayKey = dayKeyOf(nowMs);
     final online = ref.watch(connectivityProvider).value ?? true;
+    final layout = ScreenLayout.of(context);
 
     final lessonsAsync = group == null
         ? const AsyncValue<List<Lesson>>.data([])
@@ -40,49 +42,61 @@ class HomeScreen extends ConsumerWidget {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
                 children: [
-                  if (!online)
-                    const _OfflineBanner(),
-                  _HeaderCard(
-                    group: group,
-                    nowMs: nowMs,
-                  ),
-                  lessonsAsync.when(
-                    loading: () => const Padding(
-                      padding: EdgeInsets.all(48),
-                      child: Center(child: CircularProgressIndicator()),
+                  ResponsiveBody(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!online)
+                          _OfflineBanner(marginH: layout.horizontalMargin),
+                        _HeaderCard(
+                          group: group,
+                          nowMs: nowMs,
+                          marginH: layout.horizontalMargin,
+                        ),
+                        lessonsAsync.when(
+                          loading: () => const Padding(
+                            padding: EdgeInsets.all(48),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                          error: (e, _) =>
+                              _ErrorCard(marginH: layout.horizontalMargin),
+                          data: (lessons) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _NextLessonHero(
+                                  lessons: lessons,
+                                  nowMs: nowMs,
+                                  marginH: layout.horizontalMargin,
+                                ),
+                                _SectionHeader(
+                                  title: 'Занятия сегодня · ${lessons.length}',
+                                  marginH: layout.horizontalMargin,
+                                ),
+                                if (lessons.isEmpty)
+                                  _EmptyTodayCard(
+                                      marginH: layout.horizontalMargin)
+                                else
+                                  ...lessons.map((l) {
+                                    final next = _nextLesson(lessons, nowMs);
+                                    return LessonCard(
+                                      lesson: l,
+                                      nowMs: nowMs,
+                                      isNext: next?.startMs == l.startMs &&
+                                          lessonState(nowMs, l) ==
+                                              LessonState.upcoming,
+                                      onTap: () =>
+                                          showLessonDetails(context, l),
+                                    );
+                                  }),
+                              ],
+                            );
+                          },
+                        ),
+                        _SyncCard(marginH: layout.horizontalMargin),
+                      ],
                     ),
-                    error: (e, _) => const _ErrorCard(),
-                    data: (lessons) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _NextLessonHero(
-                            lessons: lessons,
-                            nowMs: nowMs,
-                          ),
-                          _SectionHeader(
-                            title:
-                                'Занятия сегодня · ${lessons.length}',
-                          ),
-                          if (lessons.isEmpty)
-                            const _EmptyTodayCard()
-                          else
-                            ...lessons.map((l) {
-                              final next = _nextLesson(lessons, nowMs);
-                              return LessonCard(
-                                lesson: l,
-                                nowMs: nowMs,
-                                isNext: next?.startMs == l.startMs &&
-                                    lessonState(nowMs, l) ==
-                                        LessonState.upcoming,
-                                onTap: () => showLessonDetails(context, l),
-                              );
-                            }),
-                        ],
-                      );
-                    },
                   ),
-                  const _SyncCard(),
                 ],
               ),
             ),
@@ -108,10 +122,12 @@ class _HeaderCard extends ConsumerWidget {
   const _HeaderCard({
     required this.group,
     required this.nowMs,
+    required this.marginH,
   });
 
   final String group;
   final int nowMs;
+  final double marginH;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -133,7 +149,7 @@ class _HeaderCard extends ConsumerWidget {
     }
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -193,9 +209,9 @@ class _HeaderCard extends ConsumerWidget {
             if (period != null)
               Text(
                 period.title,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: scheme.outline),
-                maxLines: 1,
+                style:
+                    theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
           ],
@@ -210,10 +226,15 @@ class _HeaderCard extends ConsumerWidget {
 // ---------------------------------------------------------------------------
 
 class _NextLessonHero extends StatelessWidget {
-  const _NextLessonHero({required this.lessons, required this.nowMs});
+  const _NextLessonHero({
+    required this.lessons,
+    required this.nowMs,
+    required this.marginH,
+  });
 
   final List<Lesson> lessons;
   final int nowMs;
+  final double marginH;
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +262,7 @@ class _NextLessonHero extends StatelessWidget {
         '${hhmm(start.hour, start.minute)}–${hhmm(end.hour, end.minute)}';
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -260,18 +281,18 @@ class _NextLessonHero extends StatelessWidget {
           Row(
             children: [
               Icon(
-                isCurrent
-                    ? Icons.play_circle_rounded
-                    : Icons.upcoming_rounded,
+                isCurrent ? Icons.play_circle_rounded : Icons.upcoming_rounded,
                 color: scheme.onPrimary,
                 size: 20,
               ),
               const SizedBox(width: 8),
-              Text(
-                isCurrent ? 'Идёт сейчас' : 'Следующая пара',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.onPrimary,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  isCurrent ? 'Идёт сейчас' : 'Следующая пара',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.onPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -283,19 +304,23 @@ class _NextLessonHero extends StatelessWidget {
               color: scheme.onPrimary,
               fontWeight: FontWeight.w700,
             ),
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
             children: [
               _HeroChip(
                 icon: Icons.schedule_rounded,
                 text: timeText,
               ),
-              const SizedBox(width: 8),
               if (hero.roomsText.isNotEmpty)
-                _HeroChip(icon: Icons.meeting_room_rounded, text: hero.roomsText),
+                _HeroChip(
+                  icon: Icons.meeting_room_rounded,
+                  text: hero.roomsText,
+                ),
             ],
           ),
           if (hero.teachersText.isNotEmpty) ...[
@@ -332,10 +357,12 @@ class _HeroChip extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: scheme.onPrimary.withOpacity(0.9)),
         const SizedBox(width: 5),
-        Text(
-          text,
-          style: theme.textTheme.labelMedium
-              ?.copyWith(color: scheme.onPrimary),
+        Flexible(
+          child: Text(
+            text,
+            style:
+                theme.textTheme.labelMedium?.copyWith(color: scheme.onPrimary),
+          ),
         ),
       ],
     );
@@ -347,13 +374,14 @@ class _HeroChip extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title});
+  const _SectionHeader({required this.title, required this.marginH});
   final String title;
+  final double marginH;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+      padding: EdgeInsets.fromLTRB(marginH + 4, 14, marginH + 4, 6),
       child: Text(
         title,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -365,13 +393,15 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _EmptyTodayCard extends StatelessWidget {
-  const _EmptyTodayCard();
+  const _EmptyTodayCard({required this.marginH});
+  final double marginH;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Card(
+      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -399,11 +429,13 @@ class _EmptyTodayCard extends StatelessWidget {
 }
 
 class _ErrorCard extends StatelessWidget {
-  const _ErrorCard();
+  const _ErrorCard({required this.marginH});
+  final double marginH;
 
   @override
   Widget build(BuildContext context) {
     return Card(
+      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Row(
@@ -424,13 +456,14 @@ class _ErrorCard extends StatelessWidget {
 }
 
 class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner();
+  const _OfflineBanner({required this.marginH});
+  final double marginH;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      margin: EdgeInsets.fromLTRB(marginH, 4, marginH, 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: scheme.errorContainer,
@@ -438,7 +471,8 @@ class _OfflineBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.wifi_off_rounded, size: 18, color: scheme.onErrorContainer),
+          Icon(Icons.wifi_off_rounded,
+              size: 18, color: scheme.onErrorContainer),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -471,7 +505,8 @@ class _NoGroupBody extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _SyncCard extends ConsumerWidget {
-  const _SyncCard();
+  const _SyncCard({required this.marginH});
+  final double marginH;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -485,17 +520,16 @@ class _SyncCard extends ConsumerWidget {
       subtitle = 'Обновляем...';
     } else if (lastInfo != null && lastInfo.ms != null) {
       if (lastInfo.ok) {
-        subtitle =
-            'Обновлено: ${formatDateTimeCollege(lastInfo.ms!)}';
+        subtitle = 'Обновлено: ${formatDateTimeCollege(lastInfo.ms!)}';
       } else {
-        subtitle =
-            'Последняя удачная: ${formatDateTimeCollege(lastInfo.ms!)}';
+        subtitle = 'Последняя удачная: ${formatDateTimeCollege(lastInfo.ms!)}';
       }
     } else {
       subtitle = 'Ещё не синхронизировано';
     }
 
     return Card(
+      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         child: ListTile(
@@ -530,7 +564,9 @@ class _SyncCard extends ConsumerWidget {
             tooltip: 'Обновить расписание',
             onPressed: status.running
                 ? null
-                : () => ref.read(syncStatusProvider.notifier).runSync(force: true),
+                : () => ref
+                    .read(syncStatusProvider.notifier)
+                    .runSync(force: true),
             icon: const Icon(Icons.refresh_rounded),
           ),
         ),

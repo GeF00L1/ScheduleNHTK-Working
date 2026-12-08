@@ -1,4 +1,4 @@
-package ru.nhtk.schedule.widget
+package ru.nhtk.nhtk_schedule.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
@@ -15,8 +15,8 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 /**
- * Периодическое обновление виджетов без участия Flutter:
- * перерисовывает «через …»/«идёт сейчас» и планирует обновление
+ * Периодическое обновление всех 4 виджетов без участия Flutter:
+ * перерисовывает обратный отсчёт/списки и планирует обновление
  * на границе следующего занятия.
  */
 class WidgetRefreshWorker(
@@ -27,13 +27,10 @@ class WidgetRefreshWorker(
     override fun doWork(): Result {
         return try {
             val context = applicationContext
-            val manager = AppWidgetManager.getInstance(context)
-            NextLessonWidgetProvider.refreshAll(context, manager)
-            CurrentLessonWidgetProvider.refreshAll(context, manager)
+            refreshAllWidgets(context)
             scheduleNextBoundary()
             Result.success()
         } catch (_: Exception) {
-            // Не ретраим агрессивно; периодическая задача повторит.
             Result.success()
         }
     }
@@ -61,6 +58,14 @@ class WidgetRefreshWorker(
         private const val PERIODIC_WORK = "nhtkWidgetRefreshPeriodic"
         private const val BOUNDARY_WORK = "nhtkWidgetRefreshBoundary"
 
+        fun refreshAllWidgets(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            NextLessonWidgetProvider.refreshAll(context, manager)
+            CurrentLessonWidgetProvider.refreshAll(context, manager)
+            TodayWidgetProvider.refreshAll(context, manager)
+            UpcomingWidgetProvider.refreshAll(context, manager)
+        }
+
         fun ensureScheduled(context: Context) {
             try {
                 WorkManager.getInstance(context).enqueueUniquePeriodicWork(
@@ -76,6 +81,12 @@ class WidgetRefreshWorker(
 
         /** Немедленное обновление (после синхронизации в приложении). */
         fun refreshNow(context: Context) {
+            // Сначала обновляем синхронно, чтобы пользователь увидел результат мгновенно
+            try {
+                refreshAllWidgets(context)
+            } catch (_: Exception) {
+                // игнорируем
+            }
             try {
                 WorkManager.getInstance(context).enqueueUniqueWork(
                     "nhtkWidgetRefreshNow",
@@ -85,14 +96,7 @@ class WidgetRefreshWorker(
                         .build()
                 )
             } catch (_: Exception) {
-                // Прямое обновление в крайнем случае
-                try {
-                    val manager = AppWidgetManager.getInstance(context)
-                    NextLessonWidgetProvider.refreshAll(context, manager)
-                    CurrentLessonWidgetProvider.refreshAll(context, manager)
-                } catch (_: Exception) {
-                    // игнорируем
-                }
+                // игнорируем
             }
         }
     }
@@ -103,6 +107,10 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             WidgetRefreshWorker.ensureScheduled(context)
+            try {
+                WidgetRefreshWorker.refreshAllWidgets(context)
+            } catch (_: Exception) {
+            }
         }
     }
 }

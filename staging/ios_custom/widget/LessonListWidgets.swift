@@ -46,63 +46,61 @@ struct LessonListProvider: TimelineProvider {
 struct LessonListView: View {
     var entry: LessonListProvider.Entry
 
+    @Environment(\.widgetFamily) private var family
+
     var body: some View {
+        let isLarge = family == .systemLarge
         ZStack {
             ContainerRelativeShape()
                 .fill(Color(red: 0.07, green: 0.08, blue: 0.10))
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.mode == "today" ? todayTitle() : "Ближайшие занятия")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: isLarge ? 16 : 14, weight: .bold))
                     .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
                     .padding(.bottom, 6)
                 if entry.isEmptySnapshot {
                     Spacer(minLength: 0)
                     Text("Нет данных · откройте приложение")
-                        .font(.caption2)
+                        .font(.system(size: 14))
                         .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
                         .frame(maxWidth: .infinity, alignment: .center)
                     Spacer(minLength: 0)
                 } else if entry.lessons.isEmpty {
                     Spacer(minLength: 0)
                     Text("Занятий нет")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity, alignment: .center)
                     Spacer(minLength: 0)
                 } else {
-                    ForEach(Array(entry.lessons.prefix(6).enumerated()), id: \.element.id) { _, lesson in
-                        HStack(alignment: .top, spacing: 6) {
-                            Text(lessonTime(lesson))
-                                .font(.system(size: 10, weight: .semibold))
+                    ForEach(Array(entry.lessons.prefix(isLarge ? 6 : 3).enumerated()), id: \.element.id) { _, lesson in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(lessonHeader(lesson))
+                                .font(.system(size: isLarge ? 14 : 13, weight: .bold))
                                 .foregroundColor(Color(red: 0.48, green: 0.86, blue: 0.89))
-                                .frame(width: 62, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(lesson.subject)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.white)
-                                    .lineLimit(2)
-                                if !lesson.rooms.isEmpty {
-                                    Text("Ауд. " + lesson.rooms.joined(separator: ", "))
-                                        .font(.system(size: 9))
-                                        .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
-                                        .lineLimit(1)
-                                }
-                            }
+                                .lineLimit(1)
+                            Text(lesson.subject)
+                                .font(.system(size: isLarge ? 16 : 14.5, weight: .semibold))
+                                .foregroundColor(.white)
+                                .lineLimit(2)
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                     }
                     Spacer(minLength: 0)
                 }
             }
-            .padding(12)
+            .padding(14)
         }
         .widgetURL(URL(string: "nhtk-schedule://open"))
     }
 
-    private func lessonTime(_ lesson: SharedLesson) -> String {
+    private func lessonHeader(_ lesson: SharedLesson) -> String {
         var text = timeRangeShort(lesson)
         if entry.mode != "today" {
-            text = dayPrefix(lesson) + " " + text
+            text = dayPrefix(lesson) + " · " + text
+        }
+        if !lesson.rooms.isEmpty {
+            text += " · ауд. " + lesson.rooms.joined(separator: ", ")
         }
         return text
     }

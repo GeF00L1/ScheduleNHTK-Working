@@ -82,13 +82,13 @@ jobs:
         run: |
           mkdir -p apk
           rm -f apk/*.apk
-          cp build/app/outputs/flutter-apk/app-release.apk apk/app-release-v1.1.0+2-2026-12-08.apk
-          ls -lh apk/app-release-v1.1.0+2-2026-12-08.apk
+          cp build/app/outputs/flutter-apk/app-release.apk apk/app-release-v1.2.0+3-2026-12-08.apk
+          ls -lh apk/app-release-v1.2.0+3-2026-12-08.apk
           git config user.name "GeF00L1"
           git config user.email "195656424+GeF00L1@users.noreply.github.com"
           git add -A apk/
           if ! git diff --cached --quiet; then
-            git commit -m "release: рабочий APK v1.1.0+2-2026-12-08"
+            git commit -m "release: рабочий APK v1.2.0+3-2026-12-08"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 

@@ -82,41 +82,42 @@ struct NextLessonWidgetView: View {
             ContainerRelativeShape()
                 .fill(Color(red: 0.07, green: 0.08, blue: 0.10))
             if let lesson = entry.lesson {
-                VStack(alignment: .leading, spacing: 4) {
+                let isSmall = family == .systemSmall
+                VStack(alignment: .leading, spacing: isSmall ? 4 : 6) {
                     Text(entry.isCurrent ? "Идёт сейчас" : "Следующая пара")
-                        .font(.caption2)
+                        .font(.system(size: isSmall ? 12 : 14, weight: .bold))
                         .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
                     Text(lesson.subject)
-                        .font(.system(size: family == .systemSmall ? 14 : 15, weight: .bold))
+                        .font(.system(size: isSmall ? 16 : 19, weight: .bold))
                         .foregroundColor(.white)
-                        .lineLimit(2)
+                        .lineLimit(isSmall ? 2 : 3)
                     Text(timeRange(lesson))
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: isSmall ? 14 : 16, weight: .bold))
                         .foregroundColor(Color(red: 0.48, green: 0.86, blue: 0.89))
                     if !lesson.rooms.isEmpty {
                         Text("Ауд. " + lesson.rooms.joined(separator: ", "))
-                            .font(.caption2)
+                            .font(.system(size: isSmall ? 13 : 15, weight: .medium))
                             .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
                     }
-                    if !lesson.teachers.isEmpty {
+                    if !isSmall && !lesson.teachers.isEmpty {
                         Text(lesson.teachers.joined(separator: ", "))
-                            .font(.caption2)
+                            .font(.system(size: 14))
                             .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     if entry.isCurrent {
                         Text("до \(hhmm(lesson.endDate))")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: isSmall ? 14 : 16, weight: .bold))
                             .foregroundColor(Color(red: 1.0, green: 0.76, blue: 0.30))
                     } else {
                         Text(timerInterval: Date()...lesson.startDate, countsDown: true)
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                            .font(.system(size: isSmall ? 14 : 16, weight: .bold, design: .monospaced))
                             .foregroundColor(Color(red: 1.0, green: 0.76, blue: 0.30))
                             .multilineTextAlignment(.leading)
                     }
                 }
-                .padding(14)
+                .padding(isSmall ? 12 : 15)
             } else {
                 VStack(spacing: 6) {
                     Text("Нет данных")

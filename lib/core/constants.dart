@@ -15,7 +15,7 @@ class AppConstants {
   /// Часовой пояс расписания колледжа.
   static const String scheduleTimezone = 'Asia/Novosibirsk';
 
-  static const String userAgent = 'NHTK-ScheduleApp/1.1.0+2';
+  static const String userAgent = 'NHTK-ScheduleApp/1.2.0+3';
 
   /// Имя файла снапшота данных для системных виджетов (Android/iOS).
   static const String widgetSnapshotFile = 'widget_snapshot.json';

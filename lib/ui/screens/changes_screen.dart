@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/tz.dart';
-import '../../schedule/models.dart';
 import '../../providers.dart';
+import '../../schedule/models.dart';
+import '../responsive.dart';
 
 class ChangesScreen extends ConsumerWidget {
   const ChangesScreen({super.key});
@@ -17,7 +18,8 @@ class ChangesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('История изменений')),
-      body: changes.when(
+      body: ResponsiveBody(
+        child: changes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => const Center(child: Text('Ошибка загрузки.')),
         data: (list) {
@@ -80,6 +82,7 @@ class ChangesScreen extends ConsumerWidget {
             },
           );
         },
+      ),
       ),
     );
   }
