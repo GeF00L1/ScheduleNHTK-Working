@@ -14,6 +14,7 @@ import '../../providers.dart';
 import '../../storage/settings.dart';
 import '../../sync/periodic.dart';
 import '../responsive.dart';
+import '../widgets/app_update_card.dart';
 import 'changes_screen.dart';
 import 'group_pick_screen.dart';
 
@@ -102,6 +103,9 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+
+          _SectionTitle('Обновление', marginH: marginH),
+          AppUpdateCard(marginH: marginH),
 
           _SectionTitle('Уведомления', marginH: marginH),
           Card(
@@ -248,7 +252,7 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => showAboutDialog(
                     context: context,
                     applicationName: 'Расписание НХТК',
-                    applicationVersion: '1.2.0',
+                    applicationVersion: AppConstants.appVersionName,
                     applicationIcon:
                         const Icon(Icons.school_rounded, size: 40),
                     children: const [

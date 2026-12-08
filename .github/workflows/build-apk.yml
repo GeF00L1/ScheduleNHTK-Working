@@ -80,18 +80,41 @@ jobs:
 
       - name: Save working APK to apk/ directory
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        id: save_apk
         shell: bash
         run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          DATE_UTC=$(date -u +%Y-%m-%d)
+          APK_NAME="app-release-v${VERSION}-${DATE_UTC}.apk"
           mkdir -p apk
           rm -f apk/*.apk
-          cp build/app/outputs/flutter-apk/app-release.apk apk/app-release-v1.2.0+3-2026-12-08.apk
-          ls -lh apk/app-release-v1.2.0+3-2026-12-08.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "apk/${APK_NAME}"
+          ls -lh "apk/${APK_NAME}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=apk/${APK_NAME}" >> "$GITHUB_OUTPUT"
           git config user.name "GeF00L1"
           git config user.email "195656424+GeF00L1@users.noreply.github.com"
           git add -A apk/
           if ! git diff --cached --quiet; then
-            git commit -m "release: рабочий APK v1.2.0+3-2026-12-08"
+            git commit -m "release: рабочий APK v${VERSION}-${DATE_UTC}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Publish GitHub Release on main
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION="${{ steps.save_apk.outputs.version }}"
+          APK_PATH="${{ steps.save_apk.outputs.apk_path }}"
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APK_PATH}" --clobber
+          else
+            gh release create "${TAG}" "${APK_PATH}" \
+              --title "Расписание НХТК v${VERSION}" \
+              --notes "Актуальная сборка приложения Расписание НХТК (${VERSION})."
           fi
 
       - name: Upload release APK artifact

@@ -10,6 +10,7 @@ import '../../core/tz.dart';
 import '../../providers.dart';
 import '../../schedule/models.dart';
 import '../responsive.dart';
+import '../widgets/app_update_card.dart';
 import '../widgets/lesson_card.dart';
 import '../widgets/lesson_details.dart';
 import 'group_pick_screen.dart';
@@ -94,6 +95,7 @@ class HomeScreen extends ConsumerWidget {
                           },
                         ),
                         _SyncCard(marginH: layout.horizontalMargin),
+                        AppUpdateCard(marginH: layout.horizontalMargin),
                       ],
                     ),
                   ),

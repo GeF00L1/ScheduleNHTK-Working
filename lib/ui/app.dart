@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/tz.dart';
 import '../providers.dart';
 import '../storage/settings.dart';
+import '../update/update_controller.dart';
 import 'responsive.dart';
 import 'screens/group_pick_screen.dart';
 import 'screens/home_screen.dart';
@@ -168,6 +169,7 @@ class _MainShellState extends ConsumerState<MainShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(syncStatusProvider.notifier).reloadFromDb();
+      ref.read(appUpdateProvider.notifier).onAppResumed();
     }
   }
 
