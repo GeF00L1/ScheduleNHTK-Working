@@ -10,7 +10,6 @@ import 'package:nhtk_schedule/update/update_service.dart';
 class _FakeUpdateService extends UpdateService {
   _FakeUpdateService({
     required this.installed,
-    this.remote,
   });
 
   final AppVersion installed;
