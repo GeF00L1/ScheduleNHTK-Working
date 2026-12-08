@@ -7,19 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/countdown.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
-import '../../schedule/models.dart';
 import '../../providers.dart';
+import '../../schedule/models.dart';
 import '../widgets/lesson_card.dart';
 import '../widgets/lesson_details.dart';
+import 'group_pick_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authProvider).value;
-    final group = auth?.groupCode;
-    final fullName = auth?.fullName;
+    final group = ref.watch(selectedGroupProvider).value;
     final nowMs = ref.watch(nowTickerProvider).value ?? nowInCollegeTzMs();
     final todayKey = dayKeyOf(nowMs);
     final online = ref.watch(connectivityProvider).value ?? true;
@@ -44,7 +43,6 @@ class HomeScreen extends ConsumerWidget {
                   if (!online)
                     const _OfflineBanner(),
                   _HeaderCard(
-                    fullName: fullName,
                     group: group,
                     nowMs: nowMs,
                   ),
@@ -103,17 +101,15 @@ class HomeScreen extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Заголовок: ФИО, группа, дата, неделя
+// Заголовок: группа, дата, неделя
 // ---------------------------------------------------------------------------
 
 class _HeaderCard extends ConsumerWidget {
   const _HeaderCard({
-    required this.fullName,
     required this.group,
     required this.nowMs,
   });
 
-  final String? fullName;
   final String group;
   final int nowMs;
 
@@ -147,7 +143,7 @@ class _HeaderCard extends ConsumerWidget {
               children: [
                 CircleAvatar(
                   backgroundColor: scheme.primaryContainer,
-                  child: Icon(Icons.person_rounded, color: scheme.primary),
+                  child: Icon(Icons.groups_rounded, color: scheme.primary),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -155,18 +151,30 @@ class _HeaderCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        fullName ?? 'Студент',
+                        'Группа $group',
                         style: theme.textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        'Группа $group',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w600),
+                        'НХТК им. Д. И. Менделеева',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Сменить группу',
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const GroupPickScreen(fromSettings: true),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

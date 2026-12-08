@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../auth/auth_controller.dart';
 import '../core/tz.dart';
 import '../providers.dart';
 import '../storage/settings.dart';
 import 'screens/group_pick_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/login_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
 import 'theme.dart';
@@ -47,21 +45,18 @@ class RootGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authProvider);
+    final selectedGroup = ref.watch(selectedGroupProvider);
 
-    return auth.when(
+    return selectedGroup.when(
       loading: () => const _Splash(),
-      error: (e, _) => _SplashError(onRetry: () => ref.invalidate(authProvider)),
-      data: (state) {
-        switch (state.status) {
-          case AuthStatus.unauthenticated:
-            return const LoginScreen();
-          case AuthStatus.authenticated:
-            if (!state.hasGroup) return const GroupPickScreen();
-            return const MainShell();
-          case AuthStatus.unknown:
-            return const _Splash();
+      error: (e, _) => _SplashError(
+        onRetry: () => ref.invalidate(selectedGroupProvider),
+      ),
+      data: (group) {
+        if (group == null || group.isEmpty) {
+          return const GroupPickScreen();
         }
+        return const MainShell();
       },
     );
   }
@@ -105,10 +100,10 @@ class _SplashError extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.wifi_off_rounded, size: 56),
+              const Icon(Icons.error_outline_rounded, size: 56),
               const SizedBox(height: 12),
               Text(
-                'Не удалось запустить приложение.\nПроверьте подключение к интернету.',
+                'Не удалось запустить приложение.\nПопробуйте ещё раз.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
@@ -137,7 +132,7 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell>
     with WidgetsBindingObserver {
   int _index = 0;
-  bool _wasOnline = true;
+  String? _lastNetworkSig;
 
   @override
   void initState() {
@@ -147,14 +142,18 @@ class _MainShellState extends ConsumerState<MainShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _quietSync();
     });
-    // Автосинхронизация при появлении сети
-    ref.listenManual(connectivityProvider, (prev, next) {
-      final online = next.value ?? true;
-      if (online && !_wasOnline) {
-        _wasOnline = true;
+    // Автосинхронизация при появлении сети или переключении (Wi-Fi ↔ мобильные данные)
+    ref.listenManual(networkSignatureProvider, (prev, next) {
+      final sig = next.value;
+      if (sig == null) return;
+      final prevSig = _lastNetworkSig;
+      _lastNetworkSig = sig;
+      if (sig.isEmpty || prevSig == null || sig == prevSig) return;
+      final wasOffline = prevSig.isEmpty;
+      final hadError = ref.read(syncStatusProvider).lastError != null;
+      if (wasOffline || hadError) {
         _quietSync();
       }
-      if (!online) _wasOnline = false;
     });
   }
 
@@ -219,8 +218,6 @@ class _MainShellState extends ConsumerState<MainShell>
 
 /// Поставщик ключа дня «сегодня» (для главного экрана).
 final todayKeyProvider = Provider<String>((ref) {
-  // Следим за тикером лишь для пересчёта раз в минуту не нужно —
-  // ключ меняется только в полночь, но пересчёт при каждом кадре дёшев.
   final _ = ref.watch(nowTickerProvider).value;
   return dayKeyOf(nowInCollegeTzMs());
 });

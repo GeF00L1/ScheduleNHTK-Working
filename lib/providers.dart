@@ -4,8 +4,6 @@ library;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'auth/auth_controller.dart';
-import 'core/network/moodle_client.dart';
 import 'core/network/schedule_client.dart';
 import 'core/tz.dart';
 import 'notifications/notification_service.dart';
@@ -13,7 +11,6 @@ import 'schedule/models.dart';
 import 'schedule/schedule_parser.dart';
 import 'storage/db.dart';
 import 'storage/schedule_repository.dart';
-import 'storage/secure_store.dart';
 import 'storage/settings.dart';
 import 'storage/sync_service.dart';
 import 'widgets/widget_bridge.dart';
@@ -30,14 +27,6 @@ final dbProvider = Provider<AppDb>((ref) {
 final scheduleRepoProvider = Provider<ScheduleRepository>(
     (ref) => ScheduleRepository(ref.watch(dbProvider)));
 
-final secureStoreProvider = Provider<SecureStore>((ref) => SecureStore());
-
-final moodleClientProvider = Provider<MoodleClient>((ref) {
-  final client = MoodleClient();
-  ref.onDispose(client.close);
-  return client;
-});
-
 final scheduleClientProvider = Provider<ScheduleClient>((ref) {
   final client = ScheduleClient();
   ref.onDispose(client.close);
@@ -47,10 +36,39 @@ final scheduleClientProvider = Provider<ScheduleClient>((ref) {
 final settingsServiceProvider =
     Provider<SettingsService>((ref) => SettingsService());
 
-// ----- Авторизация -----
+// ----- Учебная группа (без логина и пароля) -----
 
-final authProvider =
-    AsyncNotifierProvider<AuthController, AuthStateData>(AuthController.new);
+final selectedGroupProvider =
+    AsyncNotifierProvider<GroupController, String?>(GroupController.new);
+
+class GroupController extends AsyncNotifier<String?> {
+  @override
+  Future<String?> build() async {
+    ensureTimezones();
+    final profile = await ref.watch(dbProvider).profile();
+    return _normalizeGroup(profile?.groupCode);
+  }
+
+  /// Выбор или смена учебной группы.
+  Future<void> setGroup(String code) async {
+    final cleaned = _normalizeGroup(code);
+    if (cleaned == null) return;
+    final db = ref.read(dbProvider);
+    await db.saveProfile(
+      fullName: null,
+      login: null,
+      groupCode: cleaned,
+      authMethod: null,
+    );
+    state = AsyncData(cleaned);
+  }
+
+  static String? _normalizeGroup(String? raw) {
+    if (raw == null) return null;
+    final cleaned = raw.replaceAll('\u00AD', '').trim();
+    return cleaned.isEmpty ? null : cleaned;
+  }
+}
 
 final notificationServiceProvider =
     Provider<NotificationService>((ref) => NotificationService.instance);
@@ -85,12 +103,14 @@ class SettingsController extends AsyncNotifier<AppSettingsData> {
 
   Future<void> setThemeOption(ThemeOption v) async {
     await ref.read(settingsServiceProvider).saveTheme(v);
-    state = AsyncData((state.value ?? const AppSettingsData()).copyWith(themeOption: v));
+    state = AsyncData(
+        (state.value ?? const AppSettingsData()).copyWith(themeOption: v));
   }
 
   Future<void> setSyncInterval(SyncInterval v) async {
     await ref.read(settingsServiceProvider).saveSyncInterval(v);
-    state = AsyncData((state.value ?? const AppSettingsData()).copyWith(syncInterval: v));
+    state = AsyncData(
+        (state.value ?? const AppSettingsData()).copyWith(syncInterval: v));
   }
 
   Future<void> saveNotificationSettings(AppSettingsData s) async {
@@ -125,7 +145,8 @@ class SyncUiState {
 
 /// Ручное и стартовое состояние синхронизации (для карточки на главном экране).
 final syncStatusProvider =
-    NotifierProvider<SyncStatusController, SyncUiState>(SyncStatusController.new);
+    NotifierProvider<SyncStatusController, SyncUiState>(
+        SyncStatusController.new);
 
 class SyncStatusController extends Notifier<SyncUiState> {
   @override
@@ -203,10 +224,6 @@ final recentChangesProvider =
   return ref.watch(scheduleRepoProvider).recentChanges(limit: 40);
 });
 
-/// Профиль пользователя (ФИО, группа).
-final profileProvider = FutureProvider<ProfileRowData?>(
-    (ref) => ref.watch(dbProvider).profile());
-
 /// Информация о последней синхронизации (из БД).
 final lastSyncInfoProvider =
     FutureProvider<({int? ms, bool ok, String? error})>((ref) async {
@@ -222,14 +239,46 @@ final lastSyncInfoProvider =
   );
 });
 
-// ----- Связь -----
+// ----- Связь (любой Wi-Fi, мобильные данные, VPN, Ethernet) -----
 
-/// true — есть доступ к сети.
-final connectivityProvider = StreamProvider<bool>((ref) {
-  return Connectivity().onConnectivityChanged.map((results) {
-    if (results.isEmpty) return false;
-    return !results.contains(ConnectivityResult.none);
-  });
+bool _hasActiveConnection(List<ConnectivityResult> results) {
+  if (results.isEmpty) return false;
+  return results.any((r) => r != ConnectivityResult.none);
+}
+
+String _connectionSignature(List<ConnectivityResult> results) {
+  final active = results
+      .where((r) => r != ConnectivityResult.none)
+      .map((r) => r.name)
+      .toList()
+    ..sort();
+  return active.join(',');
+}
+
+/// true — есть активное подключение (любой Wi-Fi, мобильные данные, VPN и др.).
+final connectivityProvider = StreamProvider<bool>((ref) async* {
+  final connectivity = Connectivity();
+  try {
+    yield _hasActiveConnection(await connectivity.checkConnectivity());
+  } catch (_) {
+    yield true;
+  }
+  await for (final results in connectivity.onConnectivityChanged) {
+    yield _hasActiveConnection(results);
+  }
+});
+
+/// Сигнатура активного типа подключения (для автосинхронизации при смене сети).
+final networkSignatureProvider = StreamProvider<String>((ref) async* {
+  final connectivity = Connectivity();
+  try {
+    yield _connectionSignature(await connectivity.checkConnectivity());
+  } catch (_) {
+    yield 'unknown';
+  }
+  await for (final results in connectivity.onConnectivityChanged) {
+    yield _connectionSignature(results);
+  }
 });
 
 /// Тикер времени (для обратного отсчёта до пары).
@@ -257,7 +306,10 @@ class AppCoordinator {
   final SettingsService settingsService;
   final NotificationService notifications;
 
-  Future<SyncOutcome> runSync({bool force = false, bool fromBackground = false}) async {
+  Future<SyncOutcome> runSync({
+    bool force = false,
+    bool fromBackground = false,
+  }) async {
     final outcome = await sync.sync(force: force);
     if (outcome.ok) {
       // Сбои обновления виджетов/уведомлений не должны портить успешную
@@ -285,7 +337,7 @@ class AppCoordinator {
 
       final snapshot = buildWidgetSnapshot(
         group: group,
-        fullName: profile?.fullName,
+        fullName: null,
         lastSyncMs: now,
         today: today,
         upcoming: upcoming,

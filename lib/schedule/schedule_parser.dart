@@ -14,6 +14,7 @@ import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 
 import '../core/constants.dart';
+import '../core/network/idna.dart';
 import '../core/ru_dates.dart';
 import 'models.dart';
 
@@ -55,7 +56,9 @@ class ScheduleParser {
 
   static String? _absolutize(String? href) {
     if (href == null || href.isEmpty) return null;
-    if (href.startsWith('http://') || href.startsWith('https://')) return href;
+    if (href.startsWith('http://') || href.startsWith('https://')) {
+      return normalizeUrlString(href);
+    }
     if (href.startsWith('/')) return AppConstants.scheduleBaseUrl + href;
     return '${AppConstants.scheduleBaseUrl}/$href';
   }
@@ -248,9 +251,26 @@ class ScheduleParser {
   }
 
   static DateTime? _parsePeriodStart(String title) {
+    // «7 декабря 2026 г. — 10 марта 2027 г.»
+    final mCross = RegExp(
+      r'(\d{1,2})\s+([а-яё]+)\s+(\d{4})(?:\s*г\.?)?\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})',
+      caseSensitive: false,
+    ).firstMatch(title);
+    if (mCross != null) {
+      final mo = _monthIndex(mCross.group(2)!);
+      if (mo != null) {
+        return DateTime(
+          int.parse(mCross.group(3)!),
+          mo,
+          int.parse(mCross.group(1)!),
+        );
+      }
+    }
     // «30 ноября — 26 декабря 2026»
-    final m = RegExp(r'(\d{1,2})\s+([а-яё]+)\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})')
-        .firstMatch(title);
+    final m = RegExp(
+      r'(\d{1,2})\s+([а-яё]+)\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})',
+      caseSensitive: false,
+    ).firstMatch(title);
     if (m != null) {
       final mo = _monthIndex(m.group(2)!);
       if (mo != null) {
@@ -258,8 +278,10 @@ class ScheduleParser {
       }
     }
     // «23–29 ноября 2026»
-    final m2 = RegExp(r'(\d{1,2})\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})')
-        .firstMatch(title);
+    final m2 = RegExp(
+      r'(\d{1,2})\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})',
+      caseSensitive: false,
+    ).firstMatch(title);
     if (m2 != null) {
       final mo = _monthIndex(m2.group(3)!);
       if (mo != null) {
@@ -270,16 +292,35 @@ class ScheduleParser {
   }
 
   static DateTime? _parsePeriodEnd(String title) {
-    final m = RegExp(r'(\d{1,2})\s+([а-яё]+)\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})')
-        .firstMatch(title);
+    // «7 декабря 2026 г. — 10 марта 2027 г.»
+    final mCross = RegExp(
+      r'(\d{1,2})\s+([а-яё]+)\s+(\d{4})(?:\s*г\.?)?\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})',
+      caseSensitive: false,
+    ).firstMatch(title);
+    if (mCross != null) {
+      final mo = _monthIndex(mCross.group(5)!);
+      if (mo != null) {
+        return DateTime(
+          int.parse(mCross.group(6)!),
+          mo,
+          int.parse(mCross.group(4)!),
+        );
+      }
+    }
+    final m = RegExp(
+      r'(\d{1,2})\s+([а-яё]+)\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})',
+      caseSensitive: false,
+    ).firstMatch(title);
     if (m != null) {
       final mo = _monthIndex(m.group(4)!);
       if (mo != null) {
         return DateTime(int.parse(m.group(5)!), mo, int.parse(m.group(3)!));
       }
     }
-    final m2 = RegExp(r'(\d{1,2})\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})')
-        .firstMatch(title);
+    final m2 = RegExp(
+      r'(\d{1,2})\s*[—–-]\s*(\d{1,2})\s+([а-яё]+)\s+(\d{4})',
+      caseSensitive: false,
+    ).firstMatch(title);
     if (m2 != null) {
       final mo = _monthIndex(m2.group(3)!);
       if (mo != null) {
