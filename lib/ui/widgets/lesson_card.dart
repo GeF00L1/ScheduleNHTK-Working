@@ -1,4 +1,4 @@
-/// Карточка учебного занятия с визуальными состояниями.
+/// Карточка учебного занятия с визуальными состояниями и адаптивной вёрсткой.
 library;
 
 import 'package:flutter/material.dart';
@@ -7,6 +7,7 @@ import '../../core/countdown.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../schedule/models.dart';
+import '../responsive.dart';
 
 class LessonCard extends StatelessWidget {
   const LessonCard({
@@ -34,15 +35,24 @@ class LessonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final layout = ScreenLayout.of(context);
     final state = lessonState(nowMs, lesson);
 
     Color? borderColor;
     if (state == LessonState.current) borderColor = scheme.primary;
-    if (state == LessonState.upcoming && isNext) borderColor = AppThemeColors.amber;
+    if (state == LessonState.upcoming && isNext) {
+      borderColor = AppThemeColors.amber;
+    }
 
     final contentOpacity = state == LessonState.past ? 0.55 : 1.0;
+    final badgeSize = layout.isCompact ? 38.0 : 44.0;
+    final innerH = layout.isCompact ? 11.0 : 14.0;
 
     return Card(
+      margin: EdgeInsets.symmetric(
+        horizontal: layout.horizontalMargin,
+        vertical: 6,
+      ),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -55,14 +65,14 @@ class LessonCard extends StatelessWidget {
         child: Opacity(
           opacity: contentOpacity,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: EdgeInsets.fromLTRB(innerH, 12, innerH, 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Номер пары
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: badgeSize,
+                  height: badgeSize,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: state == LessonState.current
@@ -76,7 +86,7 @@ class LessonCard extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: layout.isCompact ? 10 : 12),
                 // Основное содержимое
                 Expanded(
                   child: Column(
@@ -152,13 +162,15 @@ class LessonCard extends StatelessWidget {
       case LessonState.current:
         return Row(
           children: [
-            Icon(Icons.circle, size: 10, color: AppThemeColors.green),
+            const Icon(Icons.circle, size: 10, color: AppThemeColors.green),
             const SizedBox(width: 6),
-            Text(
-              'Идёт сейчас · до ${_endTimeText()}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: AppThemeColors.green,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                'Идёт сейчас · до ${_endTimeText()}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: AppThemeColors.green,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -167,13 +179,16 @@ class LessonCard extends StatelessWidget {
         if (isNext) {
           return Row(
             children: [
-              Icon(Icons.schedule_rounded, size: 14, color: AppThemeColors.amber),
+              const Icon(Icons.schedule_rounded,
+                  size: 14, color: AppThemeColors.amber),
               const SizedBox(width: 6),
-              Text(
-                'Следующая · ${timeUntilText(nowMs, lesson.startMs)}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  'Следующая · ${timeUntilText(nowMs, lesson.startMs)}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -186,10 +201,12 @@ class LessonCard extends StatelessWidget {
             Icon(Icons.check_circle_outline_rounded,
                 size: 14, color: scheme.outline),
             const SizedBox(width: 6),
-            Text(
-              'Завершено',
-              style: theme.textTheme.labelMedium
-                  ?.copyWith(color: scheme.outline),
+            Flexible(
+              child: Text(
+                'Завершено',
+                style: theme.textTheme.labelMedium
+                    ?.copyWith(color: scheme.outline),
+              ),
             ),
           ],
         );

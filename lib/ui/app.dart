@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/tz.dart';
 import '../providers.dart';
 import '../storage/settings.dart';
+import '../update/update_controller.dart';
+import 'responsive.dart';
 import 'screens/group_pick_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/schedule_screen.dart';
@@ -167,6 +169,7 @@ class _MainShellState extends ConsumerState<MainShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(syncStatusProvider.notifier).reloadFromDb();
+      ref.read(appUpdateProvider.notifier).onAppResumed();
     }
   }
 
@@ -182,15 +185,56 @@ class _MainShellState extends ConsumerState<MainShell>
 
   @override
   Widget build(BuildContext context) {
+    final layout = ScreenLayout.of(context);
+    final stack = IndexedStack(
+      index: _index,
+      children: const [
+        HomeScreen(),
+        ScheduleScreen(),
+        SettingsScreen(),
+      ],
+    );
+
+    if (layout.useNavigationRail) {
+      return Scaffold(
+        body: Row(
+          children: [
+            SafeArea(
+              child: NavigationRail(
+                extended: layout.extendedRail,
+                selectedIndex: _index,
+                onDestinationSelected: (i) => setState(() => _index = i),
+                labelType: layout.extendedRail
+                    ? NavigationRailLabelType.none
+                    : NavigationRailLabelType.all,
+                destinations: const [
+                  NavigationRailDestination(
+                    icon: Icon(Icons.dashboard_outlined),
+                    selectedIcon: Icon(Icons.dashboard_rounded),
+                    label: Text('Главная'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.calendar_month_outlined),
+                    selectedIcon: Icon(Icons.calendar_month_rounded),
+                    label: Text('Расписание'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings_rounded),
+                    label: Text('Настройки'),
+                  ),
+                ],
+              ),
+            ),
+            const VerticalDivider(width: 1, thickness: 1),
+            Expanded(child: stack),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          HomeScreen(),
-          ScheduleScreen(),
-          SettingsScreen(),
-        ],
-      ),
+      body: stack,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),

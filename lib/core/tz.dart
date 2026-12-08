@@ -23,7 +23,10 @@ void ensureTimezones() {
 }
 
 /// Момент времени в поясе колледжа.
-tz.TZDateTime collegeTime(int ms) => tz.TZDateTime.fromMillisecondsSinceEpoch(_collegeLocation, ms);
+tz.TZDateTime collegeTime(int ms) {
+  ensureTimezones();
+  return tz.TZDateTime.fromMillisecondsSinceEpoch(_collegeLocation, ms);
+}
 
 /// Ключ дня в поясе колледжа: yyyy-MM-dd.
 String dayKeyOf(int ms) {
@@ -37,8 +40,10 @@ String dayKeyOf(int ms) {
 int nowInCollegeTzMs() => DateTime.now().millisecondsSinceEpoch;
 
 /// Полночь указанного дня в поясе колледжа (epoch ms).
-int collegeMidnightMs(int year, int month, int day) =>
-    tz.TZDateTime(_collegeLocation, year, month, day).millisecondsSinceEpoch;
+int collegeMidnightMs(int year, int month, int day) {
+  ensureTimezones();
+  return tz.TZDateTime(_collegeLocation, year, month, day).millisecondsSinceEpoch;
+}
 
 /// Понедельник недели, содержащей момент ms (в поясе колледжа), как ключ yyyy-MM-dd.
 String weekStartKeyOf(int ms) {

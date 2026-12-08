@@ -15,7 +15,10 @@ Future<void> showLessonDetails(BuildContext context, Lesson lesson) {
     useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _LessonDetails(lesson: lesson),
+    constraints: const BoxConstraints(maxWidth: 640),
+    builder: (context) => SingleChildScrollView(
+      child: _LessonDetails(lesson: lesson),
+    ),
   );
 }
 

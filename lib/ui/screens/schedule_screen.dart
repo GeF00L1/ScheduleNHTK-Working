@@ -8,8 +8,9 @@ import '../../core/countdown.dart';
 import '../../core/errors.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
-import '../../schedule/models.dart';
 import '../../providers.dart';
+import '../../schedule/models.dart';
+import '../responsive.dart';
 import '../widgets/lesson_card.dart';
 import '../widgets/lesson_details.dart';
 
@@ -18,8 +19,8 @@ final selectedDayKeyProvider =
     StateProvider<String>((ref) => dayKeyOf(nowInCollegeTzMs()));
 
 /// Ключ понедельника выбранной недели.
-final selectedWeekKeyProvider = StateProvider<String>(
-    (ref) => weekStartKeyOf(nowInCollegeTzMs()));
+final selectedWeekKeyProvider =
+    StateProvider<String>((ref) => weekStartKeyOf(nowInCollegeTzMs()));
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   const ScheduleScreen({super.key});
@@ -34,6 +35,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final layout = ScreenLayout.of(context);
+    final width = layout.width;
 
     final selectedDayKey = ref.watch(selectedDayKeyProvider);
     final selectedWeekKey = ref.watch(selectedWeekKeyProvider);
@@ -48,8 +51,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         '${dayMonthRu(monday.day, monday.month)} — ${dayMonthRu(sunday.day, sunday.month)} ${sunday.year}';
 
     final isToday = selectedDayKey == dayKeyOf(nowInCollegeTzMs());
-    final isThisWeek =
-        selectedWeekKey == weekStartKeyOf(nowInCollegeTzMs());
+    final isThisWeek = selectedWeekKey == weekStartKeyOf(nowInCollegeTzMs());
+
+    final iconOnlySegments = width < 340;
+    final compactSegments = width < 410;
 
     return Scaffold(
       appBar: AppBar(
@@ -67,16 +72,23 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               },
             ),
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(
+            showSelectedIcon: !compactSegments,
+            segments: [
+              ButtonSegment<bool>(
                 value: false,
-                icon: Icon(Icons.view_day_rounded),
-                label: Text('День'),
+                tooltip: 'День',
+                icon: iconOnlySegments || !compactSegments
+                    ? const Icon(Icons.view_day_rounded)
+                    : null,
+                label: iconOnlySegments ? null : const Text('День'),
               ),
-              ButtonSegment(
+              ButtonSegment<bool>(
                 value: true,
-                icon: Icon(Icons.view_week_rounded),
-                label: Text('Неделя'),
+                tooltip: 'Неделя',
+                icon: iconOnlySegments || !compactSegments
+                    ? const Icon(Icons.view_week_rounded)
+                    : null,
+                label: iconOnlySegments ? null : const Text('Неделя'),
               ),
             ],
             selected: {_weekMode},
@@ -88,41 +100,45 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(
-        children: [
-          // Навигация по дням/неделям
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: _weekMode ? 'Предыдущая неделя' : 'Предыдущий день',
-                  onPressed: () => _shift(_weekMode ? -7 : -1),
-                  icon: const Icon(Icons.chevron_left_rounded),
-                ),
-                Expanded(
-                  child: Text(
-                    _weekMode ? weekLabel : dayLabel,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                    maxLines: 2,
+      body: ResponsiveBody(
+        child: Column(
+          children: [
+            // Навигация по дням/неделям
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: _weekMode ? 'Предыдущая неделя' : 'Предыдущий день',
+                    onPressed: () => _shift(_weekMode ? -7 : -1),
+                    icon: const Icon(Icons.chevron_left_rounded),
                   ),
-                ),
-                IconButton(
-                  tooltip: _weekMode ? 'Следующая неделя' : 'Следующий день',
-                  onPressed: () => _shift(_weekMode ? 7 : 1),
-                  icon: const Icon(Icons.chevron_right_rounded),
-                ),
-              ],
+                  Expanded(
+                    child: Text(
+                      _weekMode ? weekLabel : dayLabel,
+                      textAlign: TextAlign.center,
+                      style: (layout.isCompact
+                              ? theme.textTheme.titleSmall
+                              : theme.textTheme.titleMedium)
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                      maxLines: 2,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _weekMode ? 'Следующая неделя' : 'Следующий день',
+                    onPressed: () => _shift(_weekMode ? 7 : 1),
+                    icon: const Icon(Icons.chevron_right_rounded),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: _weekMode
-                ? _WeekView(weekKey: selectedWeekKey)
-                : _DayView(dayKey: selectedDayKey),
-          ),
-        ],
+            Expanded(
+              child: _weekMode
+                  ? _WeekView(weekKey: selectedWeekKey)
+                  : _DayView(dayKey: selectedDayKey),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -230,7 +246,6 @@ class _DayViewState extends ConsumerState<_DayView> {
     try {
       final db = ref.read(dbProvider);
       final sync = ref.read(syncServiceProvider);
-      // Проверяем, что неделя есть на сайте в архиве
       final weekStart = weekStartKeyOf(collegeMidnightMsOfDayKey(widget.dayKey));
       final exists = await db.weekSource(weekStart) != null ||
           await sync.archiveWeekExists(weekStart);
@@ -246,8 +261,7 @@ class _DayViewState extends ConsumerState<_DayView> {
       if (mounted) {
         setState(() => _archiveLoading = false);
         ref.invalidate(dayLessonsProvider((group, widget.dayKey)));
-        ref.invalidate(weekLessonsProvider(
-            (group, weekStart)));
+        ref.invalidate(weekLessonsProvider((group, weekStart)));
       }
     } on AppError catch (e) {
       if (mounted) {
@@ -290,8 +304,8 @@ class _EmptyDayView extends StatelessWidget {
     final isPast = dayKey != dayKeyOf(nowMs) && t.isBefore(collegeTime(nowMs));
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -303,6 +317,7 @@ class _EmptyDayView extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               isPast ? 'Занятий в этот день не найдено' : 'Занятий нет',
+              textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
@@ -365,15 +380,18 @@ class _WeekViewState extends ConsumerState<_WeekView> {
       return const Center(child: Text('Группа не выбрана.'));
     }
 
+    final layout = ScreenLayout.of(context);
+    final marginH = layout.horizontalMargin;
     final nowMs = ref.watch(nowTickerProvider).value ?? nowInCollegeTzMs();
     final todayKey = dayKeyOf(nowMs);
-    final lessonsAsync = ref.watch(weekLessonsProvider((group, widget.weekKey)));
+    final lessonsAsync =
+        ref.watch(weekLessonsProvider((group, widget.weekKey)));
 
     return lessonsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => const Center(child: Text('Ошибка загрузки расписания.')),
+      error: (e, _) =>
+          const Center(child: Text('Ошибка загрузки расписания.')),
       data: (lessons) {
-        // Группируем по дням
         final byDay = <String, List<Lesson>>{};
         for (var i = 0; i < 7; i++) {
           byDay[dayKeyPlus(widget.weekKey, i)] = [];
@@ -409,22 +427,24 @@ class _WeekViewState extends ConsumerState<_WeekView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                    child: Row(
+                    padding:
+                        EdgeInsets.fromLTRB(marginH + 4, 12, marginH + 4, 4),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: Text(
-                            fullDateRu(t.weekday, t.day, t.month),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: isToday
-                                      ? Theme.of(context).colorScheme.primary
-                                      : null,
-                                ),
-                          ),
+                        Text(
+                          fullDateRu(t.weekday, t.day, t.month),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: isToday
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
                         ),
                         if (dayLessons.isEmpty)
                           Text(

@@ -13,6 +13,8 @@ import '../../notifications/notification_service.dart';
 import '../../providers.dart';
 import '../../storage/settings.dart';
 import '../../sync/periodic.dart';
+import '../responsive.dart';
+import '../widgets/app_update_card.dart';
 import 'changes_screen.dart';
 import 'group_pick_screen.dart';
 
@@ -26,35 +28,42 @@ class SettingsScreen extends ConsumerWidget {
         ref.watch(settingsProvider).value ?? const AppSettingsData();
     final lastSync = ref.watch(lastSyncInfoProvider).value;
     final syncStatus = ref.watch(syncStatusProvider);
+    final marginH = ScreenLayout.of(context).horizontalMargin;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          const _SectionTitle('Учебная группа'),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.groups_rounded),
-              title: const Text('Текущая группа'),
-              subtitle: Text(group ?? 'Не выбрана'),
-              trailing: TextButton(
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<String>(
-                      builder: (_) =>
-                          const GroupPickScreen(fromSettings: true),
-                    ),
-                  );
-                },
-                child: const Text('Сменить'),
-              ),
-            ),
-          ),
-
-          const _SectionTitle('Синхронизация'),
-          Card(
+          ResponsiveBody(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SectionTitle('Учебная группа', marginH: marginH),
+                Card(
+                  margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
+                  child: ListTile(
+                    leading: const Icon(Icons.groups_rounded),
+                    title: const Text('Текущая группа'),
+                    subtitle: Text(group ?? 'Не выбрана'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<String>(
+                            builder: (_) =>
+                                const GroupPickScreen(fromSettings: true),
+                          ),
+                        );
+                      },
+                      child: const Text('Сменить'),
+                    ),
+                  ),
+                ),
+
+                _SectionTitle('Синхронизация', marginH: marginH),
+                Card(
+                  margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
+                  child: Column(
               children: [
                 ListTile(
                   leading: syncStatus.running
@@ -95,8 +104,12 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          const _SectionTitle('Уведомления'),
+          _SectionTitle('Обновление', marginH: marginH),
+          AppUpdateCard(marginH: marginH),
+
+          _SectionTitle('Уведомления', marginH: marginH),
           Card(
+            margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
             child: Column(
               children: [
                 SwitchListTile(
@@ -186,8 +199,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          const _SectionTitle('Оформление'),
+          _SectionTitle('Оформление', marginH: marginH),
           Card(
+            margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
             child: Column(
               children: [
                 for (final option in ThemeOption.values)
@@ -205,8 +219,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          const _SectionTitle('Данные'),
+          _SectionTitle('Данные', marginH: marginH),
           Card(
+            margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
             child: Column(
               children: [
                 ListTile(
@@ -237,13 +252,13 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => showAboutDialog(
                     context: context,
                     applicationName: 'Расписание НХТК',
-                    applicationVersion: '1.1.0',
+                    applicationVersion: AppConstants.appVersionName,
                     applicationIcon:
                         const Icon(Icons.school_rounded, size: 40),
                     children: const [
                       Text(
                         'Расписание занятий НХТК им. Д. И. Менделеева '
-                        'с системными виджетами и напоминаниями.\n\n'
+                        'с адаптивными системными виджетами и напоминаниями.\n\n'
                         'Данные загружаются напрямую с официального сайта '
                         'расписания колледжа при любом подключении к интернету '
                         '(любой Wi-Fi или мобильные данные).',
@@ -251,6 +266,9 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ],
+            ),
+          ),
               ],
             ),
           ),
@@ -283,6 +301,7 @@ class SettingsScreen extends ConsumerWidget {
     final selected = await showModalBottomSheet<SyncInterval>(
       context: context,
       showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 640),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -350,13 +369,14 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title);
+  const _SectionTitle(this.title, {required this.marginH});
   final String title;
+  final double marginH;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+      padding: EdgeInsets.fromLTRB(marginH + 4, 18, marginH + 4, 6),
       child: Text(
         title,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
