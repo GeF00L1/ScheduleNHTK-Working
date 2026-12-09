@@ -6,9 +6,12 @@ import 'package:nhtk_schedule/core/countdown.dart';
 import 'package:nhtk_schedule/core/tz.dart';
 import 'package:nhtk_schedule/providers.dart';
 import 'package:nhtk_schedule/schedule/models.dart';
+import 'package:nhtk_schedule/ui/lucide_icons.dart';
 import 'package:nhtk_schedule/ui/responsive.dart';
 import 'package:nhtk_schedule/ui/screens/home_screen.dart';
+import 'package:nhtk_schedule/ui/theme.dart';
 import 'package:nhtk_schedule/ui/widgets/break_indicator.dart';
+import 'package:nhtk_schedule/ui/widgets/lesson_details.dart';
 
 class _TestGroupController extends GroupController {
   @override
@@ -59,10 +62,28 @@ void main() {
     ];
   }
 
+  group('Дизайн-система Linear (палитра и типографика Inter)', () {
+    test('проверяет точные цвета палитры и шрифт Inter', () {
+      final dark = AppTheme.dark();
+      const palette = LinearPalette.dark;
+
+      expect(palette.background, const Color(0xFF08090A));
+      expect(palette.surface, const Color(0xFF151516));
+      expect(palette.elevatedSurface, const Color(0xFF1C1D1F));
+      expect(palette.textPrimary, const Color(0xFFF7F8F8));
+      expect(palette.textSecondary, const Color(0xFF8A8F98));
+      expect(palette.accent, const Color(0xFF5E6AD2));
+
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF08090A));
+      expect(dark.colorScheme.primary, const Color(0xFF5E6AD2));
+      expect(dark.textTheme.bodyMedium?.fontFamily, 'Inter');
+      expect(dark.cardTheme.elevation, 0);
+    });
+  });
+
   group('Таймеры конца пары и перемены (resolveDayTimerStatus)', () {
     test('определяет идущую пару и оставшиеся часы/минуты до конца', () {
       final lessons = buildDayLessons();
-      // Через 20 минут после начала 1-й пары (осталось 1 ч 15 мин)
       final nowMs = lessons[0].startMs + 20 * 60 * 1000;
       final status = resolveDayTimerStatus(lessons, nowMs);
 
@@ -75,7 +96,6 @@ void main() {
 
     test('определяет перемену между парами и оставшееся время перемены', () {
       final lessons = buildDayLessons();
-      // Через 2 минуты после окончания 1-й пары (перемена ещё 8 мин)
       final nowMs = lessons[0].endMs + 2 * 60 * 1000;
       final status = resolveDayTimerStatus(lessons, nowMs);
 
@@ -88,14 +108,14 @@ void main() {
   });
 
   for (final size in const [
-    Size(280, 640), // очень узкий экран / складной внешний дисплей
-    Size(320, 640), // компактный телефон
-    Size(390, 844), // обычный смартфон
-    Size(720, 540), // альбомная ориентация / раскладушка
-    Size(1024, 768), // планшет
+    Size(280, 640),
+    Size(320, 640),
+    Size(390, 844),
+    Size(720, 540),
+    Size(1024, 768),
   ]) {
     testWidgets(
-      'Карточки пар и индикатор перемены без переполнения при ${size.width.toInt()}x${size.height.toInt()}',
+      'Карточки пар и индикатор перемены в теме Linear без переполнения при ${size.width.toInt()}x${size.height.toInt()}',
       (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
@@ -110,6 +130,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            theme: AppTheme.dark(),
             home: Scaffold(
               body: Builder(
                 builder: (context) {
@@ -120,7 +141,7 @@ void main() {
                         lessons: lessons,
                         nowMs: duringBreakMs,
                         highlightNextStartMs: lessons[1].startMs,
-                        onTapLesson: (_) {},
+                        onTapLesson: (l) => showLessonDetails(context, l),
                       ),
                     ),
                   );
@@ -145,7 +166,7 @@ void main() {
   }
 
   testWidgets(
-    'Главный экран: без контейнера учебных недель, без карточек синхронизации/обновления и с выровненной иконкой синхронизации в header',
+    'Главный экран Linear: выровненная иконка Lucide в header, компактная строка группы и диалог деталей пары',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -167,32 +188,41 @@ void main() {
             dayLessonsProvider(('221', dayKey))
                 .overrideWith((ref) => Stream.value(lessons)),
           ],
-          child: const MaterialApp(home: HomeScreen()),
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const HomeScreen(),
+          ),
         ),
       );
 
       await tester.pumpAndSettle();
 
       final titleFinder = find.text('Расписание НХТК');
-      final syncIconFinder = find.byIcon(Icons.sync_rounded);
+      final syncIconFinder = find.byIcon(LucideIcons.refreshCw);
       expect(titleFinder, findsOneWidget);
       expect(syncIconFinder, findsOneWidget);
 
       final titleCenter = tester.getCenter(titleFinder);
       final syncCenter = tester.getCenter(syncIconFinder);
-      // Иконка справа от заголовка и выровнена по одной горизонтали
       expect(syncCenter.dx, greaterThan(titleCenter.dx));
       expect((titleCenter.dy - syncCenter.dy).abs(), lessThan(0.5));
 
-      // Под номером группы нет блока учебных недель
       expect(find.text('Группа 221'), findsOneWidget);
       expect(find.textContaining('неделя'), findsNothing);
       expect(find.textContaining('Расписание занятий'), findsNothing);
-
-      // На главной нет карточек синхронизации и проверки обновлений
       expect(find.text('Синхронизация расписания'), findsNothing);
       expect(find.text('Проверить обновления'), findsNothing);
       expect(find.text('Обновление приложения'), findsNothing);
+
+      // Проверяем открытие и закрытие диалогового окна деталей пары
+      await tester.tap(find.text('Физическая и коллоидная химия'));
+      await tester.pumpAndSettle();
+      expect(find.text('Пара № 2'), findsOneWidget);
+      expect(find.text('Закрыть'), findsOneWidget);
+
+      await tester.tap(find.text('Закрыть'));
+      await tester.pumpAndSettle();
+      expect(find.text('Пара № 2'), findsNothing);
 
       expect(tester.takeException(), isNull);
     },

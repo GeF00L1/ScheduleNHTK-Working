@@ -73,7 +73,7 @@ extension ThemeOptionX on ThemeOption {
 /// Данные настроек.
 class AppSettingsData {
   const AppSettingsData({
-    this.themeOption = ThemeOption.system,
+    this.themeOption = ThemeOption.dark,
     this.syncInterval = SyncInterval.minutes30,
     this.notificationsEnabled = true,
     this.remindMinutesBefore = 10,
@@ -127,7 +127,7 @@ class AppSettingsData {
 
 /// Работа с SharedPreferences.
 class SettingsService {
-  static const _kTheme = 'themeOption';
+  static const _kTheme = 'linearThemeOption';
   static const _kSyncInterval = 'syncInterval';
   static const _kNotifEnabled = 'notificationsEnabled';
   static const _kRemindBefore = 'remindMinutesBefore';
@@ -140,8 +140,14 @@ class SettingsService {
 
   Future<AppSettingsData> load() async {
     final sp = await SharedPreferences.getInstance();
+    final rawTheme = sp.getInt(_kTheme);
+    final themeOpt = rawTheme != null &&
+            rawTheme >= 0 &&
+            rawTheme < ThemeOption.values.length
+        ? ThemeOption.values[rawTheme]
+        : ThemeOption.dark;
     return AppSettingsData(
-      themeOption: ThemeOption.values[sp.getInt(_kTheme) ?? 0],
+      themeOption: themeOpt,
       syncInterval:
           SyncInterval.values[sp.getInt(_kSyncInterval) ?? SyncInterval.minutes30.index],
       notificationsEnabled: sp.getBool(_kNotifEnabled) ?? true,

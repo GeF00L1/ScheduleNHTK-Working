@@ -1,4 +1,4 @@
-/// Карточка учебного занятия с визуальными состояниями и адаптивной вёрсткой.
+/// Компактная карточка учебного занятия в визуальном языке Linear.
 library;
 
 import 'package:flutter/material.dart';
@@ -7,7 +7,10 @@ import '../../core/countdown.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../schedule/models.dart';
+import '../lucide_icons.dart';
 import '../responsive.dart';
+import '../theme.dart';
+import 'linear_ui.dart';
 
 class LessonCard extends StatelessWidget {
   const LessonCard({
@@ -25,234 +28,263 @@ class LessonCard extends StatelessWidget {
   final bool isNext;
   final VoidCallback? onTap;
 
-  static String _timeRange(Lesson lesson) {
-    final start = collegeTime(lesson.startMs);
-    final end = collegeTime(lesson.endMs);
-    return '${hhmm(start.hour, start.minute)}–${hhmm(end.hour, end.minute)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = LinearPalette.of(context);
     final layout = ScreenLayout.of(context);
     final state = lessonState(nowMs, lesson);
 
+    final start = collegeTime(lesson.startMs);
+    final end = collegeTime(lesson.endMs);
+    final startStr = hhmm(start.hour, start.minute);
+    final endStr = hhmm(end.hour, end.minute);
+
     Color? borderColor;
-    if (state == LessonState.current) borderColor = scheme.primary;
-    if (state == LessonState.upcoming && isNext) {
-      borderColor = AppThemeColors.amber;
+    Color? stripeColor;
+    if (state == LessonState.current) {
+      borderColor = p.statusLive.withValues(alpha: 0.45);
+      stripeColor = p.statusLive;
+    } else if (state == LessonState.upcoming && isNext) {
+      borderColor = p.accent.withValues(alpha: 0.5);
+      stripeColor = p.accent;
     }
 
-    final contentOpacity = state == LessonState.past ? 0.55 : 1.0;
-    final badgeSize = layout.isCompact ? 38.0 : 44.0;
-    final innerH = layout.isCompact ? 11.0 : 14.0;
+    final contentOpacity = state == LessonState.past ? 0.52 : 1.0;
+    final padH = layout.isCompact ? 10.0 : 12.0;
 
-    return Card(
+    return LinearSurface(
       margin: EdgeInsets.symmetric(
         horizontal: layout.horizontalMargin,
-        vertical: 6,
+        vertical: 3,
       ),
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: borderColor == null
-            ? BorderSide(color: scheme.outlineVariant.withOpacity(0.4))
-            : BorderSide(color: borderColor, width: 2),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Opacity(
-          opacity: contentOpacity,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(innerH, 12, innerH, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Номер пары
-                Container(
-                  width: badgeSize,
-                  height: badgeSize,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: state == LessonState.current
-                        ? scheme.primaryContainer
-                        : scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    lesson.pairNo?.toString() ?? '—',
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                SizedBox(width: layout.isCompact ? 10 : 12),
-                // Основное содержимое
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _timeRange(lesson),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
+      padding: EdgeInsets.symmetric(horizontal: padH, vertical: 10),
+      borderColor: borderColor,
+      leftStripeColor: stripeColor,
+      onTap: onTap,
+      child: Opacity(
+        opacity: contentOpacity,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Компактная колонка номера пары и времени (табличные цифры)
+            SizedBox(
+              width: layout.isCompact ? 46 : 52,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: state == LessonState.current
+                          ? p.statusLive.withValues(alpha: 0.14)
+                          : (isNext && state == LessonState.upcoming
+                              ? p.accentSubtle
+                              : p.elevatedSurface),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: state == LessonState.current
+                            ? p.statusLive.withValues(alpha: 0.35)
+                            : p.borderSubtle,
+                        width: 1,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        lesson.subject,
-                        style: theme.textTheme.bodyLarge
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    child: Text(
+                      lesson.pairNo != null ? '#${lesson.pairNo}' : '—',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: state == LessonState.current
+                            ? p.statusLive
+                            : (isNext && state == LessonState.upcoming
+                                ? p.accent
+                                : p.textSecondary),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                      if (lesson.markers.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            for (final m in lesson.markers)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: scheme.secondaryContainer,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  m,
-                                  style: theme.textTheme.labelSmall,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 6),
-                      if (lesson.roomsText.isNotEmpty)
-                        _InfoRow(
-                          icon: Icons.meeting_room_outlined,
-                          text: lesson.roomsText,
-                        ),
-                      if (lesson.teachersText.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        _InfoRow(
-                          icon: Icons.person_outline_rounded,
-                          text: lesson.teachersText,
-                        ),
-                      ],
-                      // Состояние
-                      const SizedBox(height: 6),
-                      _stateLabel(context, state),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 5),
+                  Text(
+                    startStr,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: p.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    endStr,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: p.textTertiary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            SizedBox(width: layout.isCompact ? 8 : 12),
+            // Основная информация о занятии
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lesson.subject,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: p.textPrimary,
+                      height: 1.32,
+                    ),
+                  ),
+                  if (lesson.roomsText.isNotEmpty ||
+                      lesson.teachersText.isNotEmpty ||
+                      lesson.markers.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (lesson.roomsText.isNotEmpty)
+                          _MetaInline(
+                            icon: LucideIcons.doorOpen,
+                            text: lesson.roomsText,
+                          ),
+                        if (lesson.teachersText.isNotEmpty)
+                          _MetaInline(
+                            icon: LucideIcons.user,
+                            text: lesson.teachersText,
+                          ),
+                        for (final m in lesson.markers)
+                          LinearBadge(label: m),
+                      ],
+                    ),
+                  ],
+                  _buildStatusFooter(context, state, endStr),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _stateLabel(BuildContext context, LessonState state) {
+  Widget _buildStatusFooter(
+    BuildContext context,
+    LessonState state,
+    String endStr,
+  ) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = LinearPalette.of(context);
 
     switch (state) {
       case LessonState.current:
         final left = hoursMinutesLeft(nowMs, lesson.endMs, liveSeconds: true);
-        return Row(
-          children: [
-            const Icon(Icons.circle, size: 10, color: AppThemeColors.green),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                'Идёт сейчас · закончится через $left (в ${_endTimeText()})',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppThemeColors.green,
-                  fontWeight: FontWeight.w600,
+        return Padding(
+          padding: const EdgeInsets.only(top: 7),
+          child: Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: p.statusLive,
+                  shape: BoxShape.circle,
                 ),
               ),
-            ),
-          ],
-        );
-      case LessonState.upcoming:
-        if (isNext) {
-          final left =
-              hoursMinutesLeft(nowMs, lesson.startMs, liveSeconds: true);
-          return Row(
-            children: [
-              const Icon(Icons.schedule_rounded,
-                  size: 14, color: AppThemeColors.amber),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  'Следующая · начнётся через $left',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                  'Идёт сейчас · закончится через $left (в $endStr)',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: p.statusLive,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
             ],
-          );
-        }
-        return const SizedBox.shrink();
-      case LessonState.past:
-        return Row(
-          children: [
-            Icon(Icons.check_circle_outline_rounded,
-                size: 14, color: scheme.outline),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                'Завершено',
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: scheme.outline),
+          ),
+        );
+      case LessonState.upcoming:
+        if (!isNext) return const SizedBox.shrink();
+        final left = hoursMinutesLeft(nowMs, lesson.startMs, liveSeconds: true);
+        return Padding(
+          padding: const EdgeInsets.only(top: 7),
+          child: Row(
+            children: [
+              Icon(LucideIcons.clock, size: 12, color: p.accent),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  'Следующая · начнётся через $left',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: p.accent,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+        );
+      case LessonState.past:
+        return Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              Icon(LucideIcons.check, size: 12, color: p.textTertiary),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  'Завершено',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: p.textTertiary,
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
     }
   }
-
-  String _endTimeText() {
-    final end = collegeTime(lesson.endMs);
-    return hhmm(end.hour, end.minute);
-  }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.text});
+class _MetaInline extends StatelessWidget {
+  const _MetaInline({required this.icon, required this.text});
+
   final IconData icon;
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+    final p = LinearPalette.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12.5, color: p.textTertiary),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: p.textSecondary,
+                ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Цвета состояний карточек.
+/// Семантические цвета состояний.
 class AppThemeColors {
-  static const Color green = Color(0xFF2E7D32);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color red = Color(0xFFC62828);
+  static const Color green = Color(0xFF4CB782);
+  static const Color amber = Color(0xFFE5993E);
+  static const Color red = Color(0xFFEB5757);
 }

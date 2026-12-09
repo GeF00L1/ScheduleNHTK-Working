@@ -68,10 +68,10 @@ struct SingleLessonWidgetView: View {
 
     @Environment(\.widgetFamily) private var family
 
-    private let bgColor = Color(red: 0.07, green: 0.08, blue: 0.10)
-    private let secondaryColor = Color(red: 0.66, green: 0.71, blue: 0.75)
-    private let accentColor = Color(red: 0.48, green: 0.86, blue: 0.89)
-    private let amberColor = Color(red: 1.0, green: 0.76, blue: 0.30)
+    private let bgColor = Color(red: 0.031, green: 0.035, blue: 0.039) // #08090A
+    private let secondaryColor = Color(red: 0.541, green: 0.561, blue: 0.596) // #8A8F98
+    private let accentColor = Color(red: 0.369, green: 0.416, blue: 0.824) // #5E6AD2
+    private let amberColor = Color(red: 0.898, green: 0.600, blue: 0.243) // #E5993E
 
     var body: some View {
         let isSmall = family == .systemSmall

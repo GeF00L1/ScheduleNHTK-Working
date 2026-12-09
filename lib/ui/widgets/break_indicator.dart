@@ -1,4 +1,4 @@
-/// Индикатор перемены между парами (с живым таймером, если перемена идёт прямо сейчас).
+/// Компактный индикатор перемены между парами в стиле Linear.
 library;
 
 import 'package:flutter/material.dart';
@@ -7,8 +7,11 @@ import '../../core/countdown.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../schedule/models.dart';
+import '../lucide_icons.dart';
 import '../responsive.dart';
+import '../theme.dart';
 import 'lesson_card.dart';
+import 'linear_ui.dart';
 
 class BreakIndicator extends StatelessWidget {
   const BreakIndicator({
@@ -33,7 +36,7 @@ class BreakIndicator extends StatelessWidget {
     if (totalMs <= 0) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = LinearPalette.of(context);
     final layout = ScreenLayout.of(context);
     final isCurrentBreak = nowMs >= startMs && nowMs < endMs;
 
@@ -47,25 +50,18 @@ class BreakIndicator extends StatelessWidget {
       final leftLabel = hoursMinutesLeft(nowMs, endMs, liveSeconds: true);
       final digital = countdownText(nowMs, endMs);
 
-      return Container(
+      return LinearSurface(
         margin: EdgeInsets.symmetric(
           horizontal: layout.horizontalMargin,
-          vertical: 4,
+          vertical: 3,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppThemeColors.amber.withOpacity(0.14),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppThemeColors.amber, width: 1.5),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        borderColor: p.statusWarning.withValues(alpha: 0.45),
+        leftStripeColor: p.statusWarning,
         child: Row(
           children: [
-            const Icon(
-              Icons.free_breakfast_rounded,
-              size: 20,
-              color: AppThemeColors.amber,
-            ),
-            const SizedBox(width: 10),
+            Icon(LucideIcons.coffee, size: 15, color: p.statusWarning),
+            const SizedBox(width: 9),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,16 +69,18 @@ class BreakIndicator extends StatelessWidget {
                   Text(
                     'Сейчас перемена ($rangeLabel)',
                     style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                      color: p.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1.5),
                   Text(
                     'До следующей пары: $leftLabel ($digital)',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
+                      color: p.statusWarning,
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -95,22 +93,25 @@ class BreakIndicator extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: layout.horizontalMargin + 10,
+        horizontal: layout.horizontalMargin + 14,
         vertical: 2,
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.more_vert_rounded,
-            size: 16,
-            color: scheme.outline,
+          Container(
+            width: 1,
+            height: 12,
+            color: p.borderStrong,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
+          Icon(LucideIcons.coffee, size: 11.5, color: p.textTertiary),
+          const SizedBox(width: 5),
           Flexible(
             child: Text(
-              'Перемена $totalLabel ($rangeLabel)',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+              'Перемена $totalLabel · $rangeLabel',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: p.textTertiary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

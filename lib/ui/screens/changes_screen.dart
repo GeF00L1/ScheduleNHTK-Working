@@ -1,4 +1,4 @@
-/// История изменений расписания (определяется при синхронизации).
+/// История изменений расписания в виде компактного журнала событий Linear.
 library;
 
 import 'package:flutter/material.dart';
@@ -7,7 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/tz.dart';
 import '../../providers.dart';
 import '../../schedule/models.dart';
+import '../lucide_icons.dart';
 import '../responsive.dart';
+import '../theme.dart';
+import '../widgets/linear_ui.dart';
 
 class ChangesScreen extends ConsumerWidget {
   const ChangesScreen({super.key});
@@ -15,74 +18,152 @@ class ChangesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final changes = ref.watch(recentChangesProvider);
+    final p = LinearPalette.of(context);
+    final marginH = ScreenLayout.of(context).horizontalMargin;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('История изменений')),
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Назад',
+          icon: const Icon(LucideIcons.chevronLeft, size: 17),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: const Text('История изменений'),
+      ),
       body: ResponsiveBody(
         child: changes.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => const Center(child: Text('Ошибка загрузки.')),
-        data: (list) {
-          if (list.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.radar_rounded, size: 48),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Изменений пока не было',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+          loading: () => const Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 1.8),
+            ),
+          ),
+          error: (e, _) => const Center(child: Text('Ошибка загрузки.')),
+          data: (list) {
+            if (list.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: LinearSurface(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 24,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.radar,
+                            size: 22,
+                            color: p.textSecondary,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Изменений пока не было',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Здесь фиксируются смены аудитории, времени, '
+                            'преподавателя, отмены и новые пары.',
+                            textAlign: TextAlign.center,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: p.textSecondary,
+                                    ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Здесь появятся изменения расписания, которые приложение '
-                      'обнаружит при синхронизации: смена аудитории, времени, '
-                      'отмены и добавления.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: list.length,
-            itemBuilder: (context, i) {
-              final c = list[i];
-              final t = collegeTime(c.lessonStartMs);
-              return ListTile(
-                leading: Icon(_iconOf(c.kind),
-                    color: _colorOf(context, c.kind)),
-                title: Text(c.kind.title),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                        '${t.day}.${t.month}.${t.year}, ${_two(t.hour)}:${_two(t.minute)}'),
-                    if (c.oldText.isNotEmpty)
-                      Text('Было: ${c.oldText}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis),
-                    if (c.newText.isNotEmpty)
-                      Text('Стало: ${c.newText}',
-                          maxLines: 2, overflow: TextOverflow.ellipsis),
-                  ],
+                  ),
                 ),
               );
-            },
-          );
-        },
-      ),
+            }
+            return ListView.separated(
+              padding: EdgeInsets.fromLTRB(marginH, 10, marginH, 24),
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              itemBuilder: (context, i) {
+                final c = list[i];
+                final t = collegeTime(c.lessonStartMs);
+                final color = _colorOf(p, c.kind);
+                return LinearSurface(
+                  padding: const EdgeInsets.all(12),
+                  leftStripeColor: color,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(_iconOf(c.kind), size: 15, color: color),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    c.kind.title,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                                Text(
+                                  '${_two(t.day)}.${_two(t.month)}.${t.year} ${_two(t.hour)}:${_two(t.minute)}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: p.textTertiary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
+                              ],
+                            ),
+                            if (c.oldText.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Было: ${c.oldText}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: p.textSecondary),
+                              ),
+                            ],
+                            if (c.newText.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Стало: ${c.newText}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: p.textPrimary),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -92,32 +173,32 @@ class ChangesScreen extends ConsumerWidget {
   IconData _iconOf(ChangeKind kind) {
     switch (kind) {
       case ChangeKind.roomChanged:
-        return Icons.meeting_room_outlined;
+        return LucideIcons.doorOpen;
       case ChangeKind.timeChanged:
-        return Icons.schedule_rounded;
+        return LucideIcons.clock;
       case ChangeKind.subjectChanged:
-        return Icons.menu_book_outlined;
+        return LucideIcons.bookOpen;
       case ChangeKind.teachersChanged:
-        return Icons.person_outline_rounded;
+        return LucideIcons.user;
       case ChangeKind.added:
-        return Icons.add_circle_outline_rounded;
+        return LucideIcons.circlePlus;
       case ChangeKind.removed:
-        return Icons.cancel_outlined;
+        return LucideIcons.circleX;
     }
   }
 
-  Color _colorOf(BuildContext context, ChangeKind kind) {
+  Color _colorOf(LinearPalette p, ChangeKind kind) {
     switch (kind) {
       case ChangeKind.roomChanged:
       case ChangeKind.timeChanged:
-        return const Color(0xFFF59E0B);
+        return p.statusWarning;
       case ChangeKind.subjectChanged:
       case ChangeKind.teachersChanged:
-        return Theme.of(context).colorScheme.primary;
+        return p.accent;
       case ChangeKind.added:
-        return const Color(0xFF2E7D32);
+        return p.statusLive;
       case ChangeKind.removed:
-        return const Color(0xFFC62828);
+        return p.statusDanger;
     }
   }
 }

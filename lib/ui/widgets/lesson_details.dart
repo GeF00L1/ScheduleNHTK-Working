@@ -1,4 +1,4 @@
-/// Подробная информация о занятии (нижний лист).
+/// Диалоговое окно подробностей занятия в строгом стиле Linear с компактной таблицей свойств.
 library;
 
 import 'package:flutter/material.dart';
@@ -8,151 +8,194 @@ import '../../core/network/idna.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../schedule/models.dart';
+import '../lucide_icons.dart';
+import '../theme.dart';
+import 'linear_ui.dart';
 
 Future<void> showLessonDetails(BuildContext context, Lesson lesson) {
-  return showModalBottomSheet<void>(
+  final start = collegeTime(lesson.startMs);
+  final dateLabel =
+      '${fullDateRu(start.weekday, start.day, start.month)} ${start.year}';
+
+  return showLinearDialog<void>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: 640),
-    builder: (context) => SingleChildScrollView(
-      child: _LessonDetails(lesson: lesson),
-    ),
+    title: lesson.pairNo != null
+        ? 'Пара № ${lesson.pairNo}'
+        : 'Детали занятия',
+    subtitle: dateLabel,
+    child: _LessonDetailsBody(lesson: lesson),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Закрыть'),
+      ),
+      if (lesson.subjectLink != null)
+        FilledButton.icon(
+          onPressed: () async {
+            final uri = Uri.tryParse(normalizeUrlString(lesson.subjectLink!));
+            if (uri == null) return;
+            try {
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Не удалось открыть ссылку на курс.'),
+                  ),
+                );
+              }
+            }
+          },
+          icon: const Icon(LucideIcons.externalLink, size: 14),
+          label: const Text('Открыть курс'),
+        ),
+    ],
   );
 }
 
-class _LessonDetails extends StatelessWidget {
-  const _LessonDetails({required this.lesson});
+class _LessonDetailsBody extends StatelessWidget {
+  const _LessonDetailsBody({required this.lesson});
 
   final Lesson lesson;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = LinearPalette.of(context);
 
     final start = collegeTime(lesson.startMs);
     final end = collegeTime(lesson.endMs);
-    final dateLabel = '${fullDateRu(start.weekday, start.day, start.month)} '
-        '${start.year} года';
+    final timeRange =
+        '${hhmm(start.hour, start.minute)}–${hhmm(end.hour, end.minute)}';
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+    final rows = <_PropertyRowData>[
+      _PropertyRowData(
+        icon: LucideIcons.clock,
+        label: 'Время',
+        value: timeRange,
+        tabular: true,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Время и дата
-          Text(
-            '${hhmm(start.hour, start.minute)}–${hhmm(end.hour, end.minute)}',
-            style: theme.textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w700, color: scheme.primary),
+      if (lesson.pairNo != null)
+        _PropertyRowData(
+          icon: LucideIcons.hash,
+          label: 'Номер пары',
+          value: '${lesson.pairNo}',
+          tabular: true,
+        ),
+      if (lesson.roomsText.isNotEmpty)
+        _PropertyRowData(
+          icon: LucideIcons.doorOpen,
+          label: lesson.rooms.length > 1 ? 'Аудитории' : 'Аудитория',
+          value: lesson.roomsText,
+        ),
+      if (lesson.teachersText.isNotEmpty)
+        _PropertyRowData(
+          icon: LucideIcons.user,
+          label: lesson.teachers.length > 1 ? 'Преподаватели' : 'Преподаватель',
+          value: lesson.teachersText,
+        ),
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          lesson.subject,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: p.textPrimary,
+            height: 1.35,
           ),
-          Text(
-            dateLabel,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        if (lesson.markers.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final m in lesson.markers) LinearBadge(label: m),
+            ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            lesson.subject,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (lesson.markers.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Wrap(
-                spacing: 6,
-                children: [
-                  for (final m in lesson.markers)
-                    Chip(
-                      label: Text(m),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                    ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 12),
-          if (lesson.pairNo != null)
-            _Row(
-              icon: Icons.filter_1_rounded,
-              label: 'Пара',
-              value: '№ ${lesson.pairNo}',
-            ),
-          if (lesson.roomsText.isNotEmpty)
-            _Row(
-              icon: Icons.meeting_room_outlined,
-              label: lesson.rooms.length > 1 ? 'Аудитории' : 'Аудитория',
-              value: lesson.roomsText,
-            ),
-          if (lesson.teachersText.isNotEmpty)
-            _Row(
-              icon: Icons.person_outline_rounded,
-              label: lesson.teachers.length > 1
-                  ? 'Преподаватели'
-                  : 'Преподаватель',
-              value: lesson.teachersText,
-            ),
-          const SizedBox(height: 16),
-          if (lesson.subjectLink != null)
-            FilledButton.icon(
-              onPressed: () async {
-                final uri =
-                    Uri.tryParse(normalizeUrlString(lesson.subjectLink!));
-                if (uri == null) return;
-                try {
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text(
-                              'Не удалось открыть ссылку на курс Moodle.')),
-                    );
-                  }
-                }
-              },
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: const Text('Открыть курс в Moodle'),
-            ),
         ],
-      ),
+        const SizedBox(height: 14),
+        // Компактная таблица свойств занятия
+        Container(
+          decoration: BoxDecoration(
+            color: p.elevatedSurface,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: p.borderSubtle, width: 1),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: p.divider),
+                _PropertyTableRow(data: rows[i]),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.value});
+class _PropertyRowData {
+  const _PropertyRowData({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.tabular = false,
+  });
+
   final IconData icon;
   final String label;
   final String value;
+  final bool tabular;
+}
+
+class _PropertyTableRow extends StatelessWidget {
+  const _PropertyTableRow({required this.data});
+
+  final _PropertyRowData data;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = LinearPalette.of(context);
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 10),
-          Text('$label: ',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: scheme.onSurfaceVariant)),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(data.icon, size: 13.5, color: p.textTertiary),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 104,
+            child: Text(
+              data.label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: p.textSecondary,
+              ),
+            ),
+          ),
           Expanded(
-            child: Text(value,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600)),
+            child: Text(
+              data.value,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: p.textPrimary,
+                fontFeatures: data.tabular
+                    ? const [FontFeature.tabularFigures()]
+                    : null,
+              ),
+            ),
           ),
         ],
       ),

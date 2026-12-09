@@ -1,11 +1,13 @@
-/// Карточка проверки последнего обновления и установки новой версии приложения.
+/// Компактная карточка проверки и установки обновлений в стиле Linear.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../update/update_controller.dart';
-import 'lesson_card.dart';
+import '../lucide_icons.dart';
+import '../theme.dart';
+import 'linear_ui.dart';
 
 class AppUpdateCard extends ConsumerWidget {
   const AppUpdateCard({
@@ -20,200 +22,182 @@ class AppUpdateCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = LinearPalette.of(context);
     final state = ref.watch(appUpdateProvider);
     final controller = ref.read(appUpdateProvider.notifier);
     final release = state.availableUpdate;
 
-    final highlightBorder = state.hasUpdate
-        ? BorderSide(color: scheme.primary, width: 1.6)
-        : BorderSide(color: scheme.outlineVariant.withOpacity(0.4));
-
-    return Card(
-      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: highlightBorder,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildStatusIcon(state, scheme),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Обновление приложения',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Текущая версия: ${state.installedVersion.humanLabel}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _buildStatusBody(context, state),
-            if (state.phase == UpdatePhase.downloading) ...[
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: state.progress,
-                  minHeight: 6,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _downloadProgressText(state),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-            if (release?.notes != null &&
-                release!.notes!.isNotEmpty &&
-                state.phase != UpdatePhase.downloading) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest.withOpacity(0.55),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  release.notes!,
-                  maxLines: 5,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (state.hasUpdate &&
-                    state.phase != UpdatePhase.downloading) ...[
-                  FilledButton.icon(
-                    onPressed: state.isBusy ? null : controller.startUpdate,
-                    icon: Icon(
-                      state.downloadedApkPath != null
-                          ? Icons.install_mobile_rounded
-                          : Icons.system_update_alt_rounded,
-                      size: 18,
+    return LinearSurface(
+      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
+      padding: const EdgeInsets.all(14),
+      borderColor:
+          state.hasUpdate ? p.accent.withValues(alpha: 0.55) : p.borderSubtle,
+      leftStripeColor: state.hasUpdate ? p.accent : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _buildStatusIcon(state, p),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Обновление приложения',
+                      style: theme.textTheme.titleSmall,
                     ),
-                    label: const Text('Обновить приложение'),
-                  ),
-                ],
-                if (state.phase == UpdatePhase.downloading)
-                  OutlinedButton.icon(
-                    onPressed: controller.cancelDownload,
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    label: const Text('Отмена'),
-                  )
-                else
-                  OutlinedButton.icon(
-                    onPressed: state.isBusy ? null : controller.checkForUpdate,
-                    icon: state.phase == UpdatePhase.checking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Проверить обновления'),
-                  ),
-                if (state.hasUpdate && state.phase != UpdatePhase.downloading)
-                  TextButton.icon(
-                    onPressed: controller.openInBrowser,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: const Text('Скачать в браузере'),
-                  ),
-              ],
+                    const SizedBox(height: 1),
+                    Text(
+                      'Установлена версия ${state.installedVersion.humanLabel}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: p.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _buildStatusBody(context, state, p),
+          if (state.phase == UpdatePhase.downloading) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: state.progress,
+                minHeight: 3,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _downloadProgressText(state),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: p.accent,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ],
-        ),
+          if (release?.notes != null &&
+              release!.notes!.isNotEmpty &&
+              state.phase != UpdatePhase.downloading) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: p.elevatedSurface,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: p.borderSubtle, width: 1),
+              ),
+              child: Text(
+                release.notes!,
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: p.textSecondary,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (state.hasUpdate &&
+                  state.phase != UpdatePhase.downloading) ...[
+                FilledButton.icon(
+                  onPressed: state.isBusy ? null : controller.startUpdate,
+                  icon: Icon(
+                    state.downloadedApkPath != null
+                        ? LucideIcons.smartphone
+                        : LucideIcons.download,
+                    size: 14,
+                  ),
+                  label: const Text('Обновить приложение'),
+                ),
+              ],
+              if (state.phase == UpdatePhase.downloading)
+                OutlinedButton.icon(
+                  onPressed: controller.cancelDownload,
+                  icon: const Icon(LucideIcons.x, size: 14),
+                  label: const Text('Отмена'),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: state.isBusy ? null : controller.checkForUpdate,
+                  icon: state.phase == UpdatePhase.checking
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 1.8),
+                        )
+                      : const Icon(LucideIcons.refreshCw, size: 13.5),
+                  label: const Text('Проверить обновления'),
+                ),
+              if (state.hasUpdate && state.phase != UpdatePhase.downloading)
+                TextButton.icon(
+                  onPressed: controller.openInBrowser,
+                  icon: const Icon(LucideIcons.externalLink, size: 13.5),
+                  label: const Text('Скачать в браузере'),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildStatusIcon(UpdateState state, ColorScheme scheme) {
+  Widget _buildStatusIcon(UpdateState state, LinearPalette p) {
     if (state.phase == UpdatePhase.checking) {
-      return const Padding(
-        padding: EdgeInsets.all(2),
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2.2),
-        ),
+      return const SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(strokeWidth: 1.8),
       );
     }
     if (state.hasUpdate) {
-      return Icon(Icons.new_releases_rounded, color: scheme.primary, size: 26);
+      return Icon(LucideIcons.sparkles, color: p.accent, size: 18);
     }
     if (state.phase == UpdatePhase.upToDate) {
-      return const Icon(
-        Icons.verified_rounded,
-        color: AppThemeColors.green,
-        size: 26,
-      );
+      return Icon(LucideIcons.packageCheck, color: p.statusLive, size: 18);
     }
     if (state.phase == UpdatePhase.error) {
-      return Icon(Icons.error_outline_rounded, color: scheme.error, size: 26);
+      return Icon(LucideIcons.circleAlert, color: p.statusDanger, size: 18);
     }
-    return Icon(
-      Icons.system_update_rounded,
-      color: scheme.onSurfaceVariant,
-      size: 26,
-    );
+    return Icon(LucideIcons.package, color: p.textSecondary, size: 18);
   }
 
-  Widget _buildStatusBody(BuildContext context, UpdateState state) {
+  Widget _buildStatusBody(
+    BuildContext context,
+    UpdateState state,
+    LinearPalette p,
+  ) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final release = state.availableUpdate;
 
     switch (state.phase) {
       case UpdatePhase.idle:
         return Text(
-          'Нажмите «Проверить обновления», чтобы узнать о выходе новой версии.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
+          'Проверьте выход свежей сборки приложения в один клик.',
+          style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
         );
       case UpdatePhase.checking:
         return Text(
           'Проверяем наличие последней версии на сервере…',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
+          style: theme.textTheme.bodySmall?.copyWith(color: p.textSecondary),
         );
       case UpdatePhase.upToDate:
         return Text(
           'У вас установлена актуальная последняя версия приложения.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppThemeColors.green,
-            fontWeight: FontWeight.w600,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: p.statusLive,
+            fontWeight: FontWeight.w500,
           ),
         );
       case UpdatePhase.updateAvailable:
@@ -222,31 +206,31 @@ class AppUpdateCard extends ConsumerWidget {
         return Text(
           'Доступна новая версия ${release!.version.humanLabel}$sizePart',
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: scheme.primary,
-            fontWeight: FontWeight.w700,
+            color: p.accent,
+            fontWeight: FontWeight.w600,
           ),
         );
       case UpdatePhase.downloading:
         return Text(
-          'Загружаем установочный пакет версии ${release?.version.semver ?? ''}…',
-          style: theme.textTheme.bodyMedium,
+          'Загружаем пакет обновления ${release?.version.semver ?? ''}…',
+          style: theme.textTheme.bodySmall?.copyWith(color: p.textPrimary),
         );
       case UpdatePhase.awaitingPermission:
         return Text(
           'Разрешите установку обновлений из этого приложения в настройках Android, '
-          'после чего установка запустится автоматически (или нажмите «Обновить приложение» ещё раз).',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppThemeColors.amber,
-            fontWeight: FontWeight.w600,
+          'после чего установка запустится автоматически.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: p.statusWarning,
+            fontWeight: FontWeight.w500,
           ),
         );
       case UpdatePhase.readyToInstall:
         return Text(
-          'Обновление ${release?.version.semver ?? ''} скачано. '
-          'Подтвердите установку в системном окне Android или нажмите «Обновить приложение».',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: scheme.primary,
-            fontWeight: FontWeight.w600,
+          'Пакет ${release?.version.semver ?? ''} скачан. Подтвердите установку '
+          'или нажмите «Обновить приложение».',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: p.accent,
+            fontWeight: FontWeight.w500,
           ),
         );
       case UpdatePhase.error:
@@ -256,17 +240,17 @@ class AppUpdateCard extends ConsumerWidget {
             if (release != null) ...[
               Text(
                 'Доступна новая версия ${release.version.humanLabel}',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w700,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: p.accent,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
             ],
             Text(
               state.errorMessage ?? 'Произошла ошибка при проверке обновлений.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.error,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: p.statusDanger,
               ),
             ),
           ],

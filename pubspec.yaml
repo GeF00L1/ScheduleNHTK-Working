@@ -1,7 +1,7 @@
 name: nhtk_schedule
-description: Расписание НХТК им. Д. И. Менделеева — реальное расписание с сайта колледжа без авторизации, виджеты и напоминания.
+description: Расписание НХТК им. Д. И. Менделеева — минималистичный интерфейс, системные виджеты и напоминания.
 publish_to: 'none'
-version: 1.4.1+6
+version: 1.5.0+7
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -52,3 +52,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/InterVariable.ttf
+    - family: lucide
+      fonts:
+        - asset: assets/fonts/lucide.ttf
