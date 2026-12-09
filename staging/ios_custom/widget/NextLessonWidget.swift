@@ -212,11 +212,19 @@ struct SingleLessonWidgetView: View {
                     .foregroundColor(amberColor)
                     .lineLimit(1)
                 if showLiveTimer && safeEnd > entry.date {
-                    Text(timerInterval: entry.date...safeEnd, countsDown: true)
-                        .font(.system(size: isSmall ? 13 : 14.5, weight: .bold, design: .monospaced))
-                        .foregroundColor(amberColor)
-                        .multilineTextAlignment(.trailing)
-                        .lineLimit(1)
+                    if #available(iOSApplicationExtension 16.0, *) {
+                        Text(timerInterval: entry.date...safeEnd, countsDown: true)
+                            .font(.system(size: isSmall ? 13 : 14.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(amberColor)
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(1)
+                    } else {
+                        Text(safeEnd, style: .timer)
+                            .font(.system(size: isSmall ? 13 : 14.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(amberColor)
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(1)
+                    }
                 }
             }
         }
