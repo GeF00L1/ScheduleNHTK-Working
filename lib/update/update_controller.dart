@@ -107,8 +107,8 @@ class UpdateController extends StateNotifier<UpdateState> {
             installedVersion: AppVersion.tryParse(AppConstants.appVersion) ??
                 const AppVersion(
                   major: 1,
-                  minor: 4,
-                  patch: 1,
+                  minor: 5,
+                  patch: 0,
                   buildNumber: AppConstants.appBuildNumber,
                 ),
           ),

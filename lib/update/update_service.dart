@@ -88,8 +88,8 @@ class UpdateService {
   Future<AppVersion> getInstalledVersion() async {
     const fallback = AppVersion(
       major: 1,
-      minor: 4,
-      patch: 1,
+      minor: 5,
+      patch: 0,
       buildNumber: AppConstants.appBuildNumber,
     );
     final parsedFallback =

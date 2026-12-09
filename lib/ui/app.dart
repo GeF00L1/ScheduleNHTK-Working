@@ -1,4 +1,4 @@
-/// Корневой виджет приложения, оболочка с навигацией и точки входа экранов.
+/// Корневой виджет приложения, оболочка с компактной боковой/нижней навигацией в духе Linear.
 library;
 
 import 'package:flutter/material.dart';
@@ -9,12 +9,14 @@ import '../core/tz.dart';
 import '../providers.dart';
 import '../storage/settings.dart';
 import '../update/update_controller.dart';
+import 'lucide_icons.dart';
 import 'responsive.dart';
 import 'screens/group_pick_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
 import 'theme.dart';
+import 'widgets/linear_ui.dart';
 
 class NhtkScheduleApp extends ConsumerWidget {
   const NhtkScheduleApp({super.key});
@@ -22,7 +24,7 @@ class NhtkScheduleApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    final themeOption = settings.value?.themeOption ?? ThemeOption.system;
+    final themeOption = settings.value?.themeOption ?? ThemeOption.dark;
 
     return MaterialApp(
       title: 'Расписание НХТК',
@@ -30,6 +32,7 @@ class NhtkScheduleApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeOption.mode,
+      themeAnimationDuration: AppTheme.fastDuration,
       locale: const Locale('ru'),
       supportedLocales: const [Locale('ru')],
       localizationsDelegates: const [
@@ -69,18 +72,41 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = LinearPalette.of(context);
     return Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.school_rounded, size: 64, color: scheme.primary),
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: p.borderStrong, width: 1),
+              ),
+              child: Icon(
+                LucideIcons.calendarDays,
+                size: 19,
+                color: p.accent,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Расписание НХТК',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 16),
-            Text('Расписание НХТК',
-                style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(),
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.8,
+                color: p.textSecondary,
+              ),
+            ),
           ],
         ),
       ),
@@ -95,27 +121,40 @@ class _SplashError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = LinearPalette.of(context);
     return Scaffold(
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline_rounded, size: 56),
-              const SizedBox(height: 12),
-              Text(
-                'Не удалось запустить приложение.\nПопробуйте ещё раз.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: LinearSurface(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.circleAlert, size: 22, color: p.statusDanger),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Не удалось запустить приложение',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Проверьте память устройства и попробуйте снова.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(LucideIcons.refreshCw, size: 14),
+                    label: const Text('Повторить'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Повторить'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -123,7 +162,19 @@ class _SplashError extends StatelessWidget {
   }
 }
 
-/// Оболочка: нижняя навигация «Главная / Расписание / Настройки».
+class _NavItemSpec {
+  const _NavItemSpec({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+}
+
+const List<_NavItemSpec> _kNavItems = [
+  _NavItemSpec(icon: LucideIcons.layoutDashboard, label: 'Главная'),
+  _NavItemSpec(icon: LucideIcons.calendar, label: 'Расписание'),
+  _NavItemSpec(icon: LucideIcons.slidersHorizontal, label: 'Настройки'),
+];
+
+/// Оболочка: компактная боковая панель на широких экранах и лаконичная нижняя панель на мобильных.
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -140,11 +191,9 @@ class _MainShellState extends ConsumerState<MainShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Синхронизация при запуске
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _quietSync();
     });
-    // Автосинхронизация при появлении сети или переключении (Wi-Fi ↔ мобильные данные)
     ref.listenManual(networkSignatureProvider, (prev, next) {
       final sig = next.value;
       if (sig == null) return;
@@ -179,13 +228,15 @@ class _MainShellState extends ConsumerState<MainShell>
     try {
       await ref.read(syncStatusProvider.notifier).runSync();
     } catch (_) {
-      // Ошибки уже отображаются в карточке синхронизации.
+      // Ошибки отображаются ненавязчиво при ручном действии или в настройках.
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final layout = ScreenLayout.of(context);
+    final group = ref.watch(selectedGroupProvider).value;
+
     final stack = IndexedStack(
       index: _index,
       children: const [
@@ -199,34 +250,12 @@ class _MainShellState extends ConsumerState<MainShell>
       return Scaffold(
         body: Row(
           children: [
-            SafeArea(
-              child: NavigationRail(
-                extended: layout.extendedRail,
-                selectedIndex: _index,
-                onDestinationSelected: (i) => setState(() => _index = i),
-                labelType: layout.extendedRail
-                    ? NavigationRailLabelType.none
-                    : NavigationRailLabelType.all,
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.dashboard_outlined),
-                    selectedIcon: Icon(Icons.dashboard_rounded),
-                    label: Text('Главная'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    selectedIcon: Icon(Icons.calendar_month_rounded),
-                    label: Text('Расписание'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings_rounded),
-                    label: Text('Настройки'),
-                  ),
-                ],
-              ),
+            _LinearSidebar(
+              selectedIndex: _index,
+              extended: layout.extendedRail,
+              group: group,
+              onSelect: (i) => setState(() => _index = i),
             ),
-            const VerticalDivider(width: 1, thickness: 1),
             Expanded(child: stack),
           ],
         ),
@@ -235,26 +264,278 @@ class _MainShellState extends ConsumerState<MainShell>
 
     return Scaffold(
       body: stack,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _LinearBottomBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded),
-            label: 'Главная',
+        onSelect: (i) => setState(() => _index = i),
+      ),
+    );
+  }
+}
+
+/// Компактная боковая панель в стиле Linear (на планшетах, раскладушках и в горизонтальном режиме).
+class _LinearSidebar extends StatelessWidget {
+  const _LinearSidebar({
+    required this.selectedIndex,
+    required this.extended,
+    required this.group,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final bool extended;
+  final String? group;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LinearPalette.of(context);
+    final sidebarWidth = extended ? 220.0 : 184.0;
+
+    return Container(
+      width: sidebarWidth,
+      decoration: BoxDecoration(
+        color: p.background,
+        border: Border(right: BorderSide(color: p.divider, width: 1)),
+      ),
+      child: SafeArea(
+        right: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Оригинальный минималистичный блок пространства (без чужих логотипов)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: p.elevatedSurface,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: p.borderStrong, width: 1),
+                      ),
+                      child: Icon(
+                        LucideIcons.calendarDays,
+                        size: 12.5,
+                        color: p.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'НХТК',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                    if (group != null)
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const GroupPickScreen(fromSettings: true),
+                            ),
+                          );
+                        },
+                        child: LinearBadge(
+                          label: group!,
+                          tabularFigures: true,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: p.divider),
+              const SizedBox(height: 10),
+              for (var i = 0; i < _kNavItems.length; i++) ...[
+                _SidebarTile(
+                  spec: _kNavItems[i],
+                  active: i == selectedIndex,
+                  onTap: () => onSelect(i),
+                ),
+                const SizedBox(height: 2),
+              ],
+              const Spacer(),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: 'Расписание',
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarTile extends StatefulWidget {
+  const _SidebarTile({
+    required this.spec,
+    required this.active,
+    required this.onTap,
+  });
+
+  final _NavItemSpec spec;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  State<_SidebarTile> createState() => _SidebarTileState();
+}
+
+class _SidebarTileState extends State<_SidebarTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LinearPalette.of(context);
+    final active = widget.active;
+    final bg = active
+        ? p.elevatedSurface
+        : (_hovered ? p.surface : Colors.transparent);
+    final fg = active ? p.textPrimary : p.textSecondary;
+    final iconColor = active ? p.accent : p.textSecondary;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: AppTheme.fastDuration,
+          curve: Curves.easeOut,
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: active ? p.borderSubtle : Colors.transparent,
+              width: 1,
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Настройки',
+          child: Row(
+            children: [
+              Icon(widget.spec.icon, size: 15, color: iconColor),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  widget.spec.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        color: fg,
+                        fontWeight: active ? FontWeight.w500 : FontWeight.w400,
+                      ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Компактная нижняя панель навигации без теней с тонким верхним разделителем.
+class _LinearBottomBar extends StatelessWidget {
+  const _LinearBottomBar({
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LinearPalette.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: p.background,
+        border: Border(top: BorderSide(color: p.divider, width: 1)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            children: [
+              for (var i = 0; i < _kNavItems.length; i++)
+                Expanded(
+                  child: _BottomBarItem(
+                    spec: _kNavItems[i],
+                    active: i == selectedIndex,
+                    onTap: () => onSelect(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomBarItem extends StatelessWidget {
+  const _BottomBarItem({
+    required this.spec,
+    required this.active,
+    required this.onTap,
+  });
+
+  final _NavItemSpec spec;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LinearPalette.of(context);
+    final fg = active ? p.textPrimary : p.textSecondary;
+    final iconColor = active ? p.accent : p.textSecondary;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Center(
+        child: AnimatedContainer(
+          duration: AppTheme.fastDuration,
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          decoration: BoxDecoration(
+            color: active ? p.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: active ? p.borderSubtle : Colors.transparent,
+              width: 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(spec.icon, size: 16.5, color: iconColor),
+              const SizedBox(height: 2.5),
+              Text(
+                spec.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontSize: 10.5,
+                      color: fg,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
