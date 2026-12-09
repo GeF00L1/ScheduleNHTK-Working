@@ -20,6 +20,32 @@ data class WLesson(
     val marks: List<String>
 )
 
+/** Состояние расписания на текущий момент (идёт пара / перемена / до пар / другой день / пусто). */
+enum class WDayPhase {
+    IN_LESSON,
+    ON_BREAK,
+    BEFORE_TODAY_LESSONS,
+    FUTURE_DAY_LESSON,
+    NONE
+}
+
+data class WActiveStatus(
+    val phase: WDayPhase,
+    val currentLesson: WLesson? = null,
+    val previousTodayLesson: WLesson? = null,
+    val nextLesson: WLesson? = null
+) {
+    /** Момент окончания текущего события (пары или перемены или ожидания начала). */
+    val countdownTargetMs: Long?
+        get() = when (phase) {
+            WDayPhase.IN_LESSON -> currentLesson?.endMs
+            WDayPhase.ON_BREAK,
+            WDayPhase.BEFORE_TODAY_LESSONS,
+            WDayPhase.FUTURE_DAY_LESSON -> nextLesson?.startMs
+            WDayPhase.NONE -> null
+        }
+}
+
 /** Снапшот данных расписания для системных виджетов. */
 data class WSnapshot(
     val group: String?,
@@ -28,31 +54,96 @@ data class WSnapshot(
     val today: List<WLesson>,
     val upcoming: List<WLesson>
 ) {
+    /** Занятия, относящиеся именно к сегодняшнему календарному дню в поясе колледжа. */
+    fun effectiveTodayLessons(nowMs: Long): List<WLesson> {
+        val todayKey = WidgetText.dayKey(nowMs)
+        val all = (today + upcoming)
+            .filter { WidgetText.dayKey(it.startMs) == todayKey }
+            .distinctBy { "${it.startMs}_${it.endMs}_${it.subject}" }
+            .sortedWith(compareBy<WLesson> { it.startMs }.thenBy { it.endMs })
+        return all
+    }
+
     /** Занятие, идущее прямо сейчас. */
     fun currentLesson(nowMs: Long): WLesson? =
-        today.firstOrNull { nowMs >= it.startMs && nowMs < it.endMs }
+        effectiveTodayLessons(nowMs)
+            .filter { nowMs >= it.startMs && nowMs < it.endMs }
+            .maxByOrNull { it.endMs }
+
+    /** Вычисляет фазу дня (пара / перемена между парами / до пар / другой день). */
+    fun resolveStatus(nowMs: Long): WActiveStatus {
+        val todayList = effectiveTodayLessons(nowMs)
+        val current = todayList
+            .filter { nowMs >= it.startMs && nowMs < it.endMs }
+            .maxByOrNull { it.endMs }
+
+        if (current != null) {
+            val afterCurrent = todayList.firstOrNull { it.startMs >= current.endMs }
+            return WActiveStatus(
+                phase = WDayPhase.IN_LESSON,
+                currentLesson = current,
+                nextLesson = afterCurrent
+            )
+        }
+
+        val lastEndedToday = todayList
+            .filter { it.endMs <= nowMs }
+            .maxByOrNull { it.endMs }
+        val nextToday = todayList
+            .filter { it.startMs > nowMs }
+            .minByOrNull { it.startMs }
+
+        if (lastEndedToday != null && nextToday != null) {
+            return WActiveStatus(
+                phase = WDayPhase.ON_BREAK,
+                previousTodayLesson = lastEndedToday,
+                nextLesson = nextToday
+            )
+        }
+
+        if (nextToday != null) {
+            return WActiveStatus(
+                phase = WDayPhase.BEFORE_TODAY_LESSONS,
+                nextLesson = nextToday
+            )
+        }
+
+        val future = (today + upcoming)
+            .filter { it.startMs > nowMs }
+            .minByOrNull { it.startMs }
+        if (future != null) {
+            return WActiveStatus(
+                phase = WDayPhase.FUTURE_DAY_LESSON,
+                previousTodayLesson = lastEndedToday,
+                nextLesson = future
+            )
+        }
+
+        return WActiveStatus(
+            phase = WDayPhase.NONE,
+            previousTodayLesson = lastEndedToday
+        )
+    }
 
     /** Следующее предстоящее занятие (сегодня или позже). */
     fun nextLesson(nowMs: Long): WLesson? {
-        val inToday = today.firstOrNull { it.startMs > nowMs }
+        val inToday = effectiveTodayLessons(nowMs).firstOrNull { it.startMs > nowMs }
         if (inToday != null) return inToday
-        return upcoming.firstOrNull { it.startMs > nowMs }
+        return upcoming.filter { it.startMs > nowMs }.minByOrNull { it.startMs }
     }
 
-    /** Ближайшие N занятий (без дублей по времени начала). */
+    /** Ближайшие N занятий (без дублей по времени начала и предмету). */
     fun nextLessons(nowMs: Long, count: Int): List<WLesson> =
         (today + upcoming)
-            .distinctBy { it.startMs }
+            .distinctBy { "${it.startMs}_${it.subject}" }
             .filter { it.startMs > nowMs }
             .sortedBy { it.startMs }
             .take(count)
 
     /** Следующая граница занятия (начало ближайшего или конец текущего). */
     fun nextBoundaryMs(nowMs: Long): Long? {
-        val boundaries = mutableListOf<Long>()
-        currentLesson(nowMs)?.let { boundaries.add(it.endMs) }
-        nextLesson(nowMs)?.let { boundaries.add(it.startMs) }
-        return boundaries.filter { it > nowMs }.minOrNull()
+        val status = resolveStatus(nowMs)
+        return status.countdownTargetMs?.takeIf { it > nowMs }
     }
 
     companion object {
@@ -115,9 +206,18 @@ data class WSnapshot(
     }
 }
 
-/** Форматирование времени (пояс колледжа Asia/Novosibirsk) и обратного отсчёта. */
+/** Форматирование времени (пояс колледжа Asia/Novosibirsk) и таймеров в часах и минутах. */
 object WidgetText {
     val collegeTz: TimeZone = TimeZone.getTimeZone("Asia/Novosibirsk")
+
+    fun dayKey(ms: Long): String {
+        val cal = Calendar.getInstance(collegeTz)
+        cal.timeInMillis = ms
+        val y = cal.get(Calendar.YEAR)
+        val m = cal.get(Calendar.MONTH) + 1
+        val d = cal.get(Calendar.DAY_OF_MONTH)
+        return String.format(Locale.US, "%04d-%02d-%02d", y, m, d)
+    }
 
     fun hhmm(ms: Long): String {
         val cal = Calendar.getInstance(collegeTz)
@@ -129,18 +229,31 @@ object WidgetText {
 
     fun timeRange(lesson: WLesson): String = "${hhmm(lesson.startMs)}–${hhmm(lesson.endMs)}"
 
+    /** Форматирует длительность в часах и минутах («1 ч 15 мин», «8 мин», «меньше 1 мин»). */
+    fun durationHm(diffMs: Long): String {
+        if (diffMs <= 0L) return "меньше 1 мин"
+        if (diffMs < 60_000L) return "меньше 1 мин"
+        val roundedMinutes = (diffMs + 59_999L) / 60_000L
+        if (roundedMinutes < 60L) {
+            return "$roundedMinutes мин"
+        }
+        val hours = roundedMinutes / 60L
+        val rest = roundedMinutes % 60L
+        if (hours < 24L) {
+            return if (rest == 0L) "$hours ч" else "$hours ч $rest мин"
+        }
+        val days = hours / 24L
+        val remH = hours % 24L
+        return if (remH == 0L) {
+            if (days == 1L) "1 день" else "$days дн."
+        } else {
+            "$days дн. $remH ч"
+        }
+    }
+
     fun timeUntilText(nowMs: Long, startMs: Long): String {
         val diff = startMs - nowMs
         if (diff <= 0) return "уже началось"
-        val minutes = diff / 60000
-        if (minutes < 1) return "меньше минуты"
-        if (minutes < 60) return "через $minutes мин"
-        val hours = minutes / 60
-        val rest = minutes % 60
-        if (hours < 24) {
-            return if (rest == 0L) "через $hours ч" else "через $hours ч $rest мин"
-        }
-        val days = hours / 24
-        return if (days == 1L) "через день" else "через $days дн."
+        return "через ${durationHm(diff)}"
     }
 }

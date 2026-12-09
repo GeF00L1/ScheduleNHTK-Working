@@ -16,13 +16,13 @@ class AppConstants {
   static const String scheduleTimezone = 'Asia/Novosibirsk';
 
   /// Текущая встроенная версия приложения (резерв, если PackageManager недоступен).
-  static const String appVersionName = '1.3.0';
-  static const int appBuildNumber = 4;
+  static const String appVersionName = '1.4.0';
+  static const int appBuildNumber = 5;
   static const String appVersion = '$appVersionName+$appBuildNumber';
 
   static const String userAgent = 'NHTK-ScheduleApp/$appVersion';
 
-  /// Репозиторий GitHub для проверки и загрузки обновлений APK.
+  /// Репозиторий GitHub для проверки и загрузки обновлений APK / IPA.
   static const String githubOwner = 'GeF00L1';
   static const String githubRepo = 'ScheduleNHTK-Working';
   static const String githubApiBaseUrl = 'https://api.github.com';
@@ -35,9 +35,13 @@ class AppConstants {
   /// Канал связи с нативной частью (виджеты).
   static const String widgetChannel = 'ru.nhtk.schedule/widget';
 
-  /// Канал связи с нативной частью (обновление APK).
+  /// Канал связи с нативной частью (обновление APK / версия iOS).
   static const String updaterChannel = 'ru.nhtk.schedule/updater';
 
-  /// Имя задачи периодической фоновой синхронизации (WorkManager).
+  /// Имя задачи периодической фоновой синхронизации (Android WorkManager).
   static const String syncTaskName = 'nhtkPeriodicSync';
+
+  /// Идентификатор задачи фонового обновления на iOS (BGTaskScheduler).
+  static const String iosSyncTaskName =
+      'ru.nhtk.nhtkSchedule.nhtkPeriodicSync';
 }

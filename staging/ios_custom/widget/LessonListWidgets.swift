@@ -1,5 +1,5 @@
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
 // MARK: - Списковые виджеты: «Сегодня» и «Ближайшие занятия»
 
@@ -8,38 +8,63 @@ struct LessonListEntry: TimelineEntry {
     let lessons: [SharedLesson]
     let mode: String
     let isEmptySnapshot: Bool
+    let phase: WidgetDayPhase
 }
 
 struct LessonListProvider: TimelineProvider {
     let mode: String // "today" | "upcoming"
 
     func placeholder(in context: Context) -> LessonListEntry {
-        LessonListEntry(date: Date(), lessons: [], mode: mode, isEmptySnapshot: true)
+        LessonListEntry(date: Date(), lessons: [], mode: mode, isEmptySnapshot: true, phase: .none)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (LessonListEntry) -> Void) {
-        completion(entryForNow())
+        completion(entryFor(date: Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LessonListEntry>) -> Void) {
-        let entry = entryForNow()
-        // Обновляем раз в час или на границе дня
-        let next = Calendar.current.date(byAdding: .hour, value: 1, to: Date())!
-        completion(Timeline(entries: [entry], policy: .after(next)))
+        let now = Date()
+        var points: [Date] = [now]
+        if let snapshot = SharedSnapshot.load() {
+            for step in 1...12 {
+                points.append(now.addingTimeInterval(Double(step * 300)))
+            }
+            for lesson in snapshot.today + snapshot.upcoming {
+                if lesson.startDate > now, lesson.startDate < now.addingTimeInterval(43200) {
+                    points.append(lesson.startDate)
+                }
+                if lesson.endDate > now, lesson.endDate < now.addingTimeInterval(43200) {
+                    points.append(lesson.endDate)
+                }
+            }
+        }
+        let uniqueDates = Array(Set(points.map { Int64($0.timeIntervalSince1970) }))
+            .sorted()
+            .prefix(28)
+            .map { Date(timeIntervalSince1970: TimeInterval($0)) }
+
+        let entries = uniqueDates.map { entryFor(date: $0) }
+        let next = Calendar.current.date(byAdding: .minute, value: 30, to: now) ?? now.addingTimeInterval(1800)
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 
-    private func entryForNow() -> LessonListEntry {
+    private func entryFor(date: Date) -> LessonListEntry {
         guard let snapshot = SharedSnapshot.load() else {
-            return LessonListEntry(date: Date(), lessons: [], mode: mode, isEmptySnapshot: true)
+            return LessonListEntry(date: date, lessons: [], mode: mode, isEmptySnapshot: true, phase: .none)
         }
-        let now = Date()
         let lessons: [SharedLesson]
         if mode == "today" {
-            lessons = snapshot.today
+            lessons = snapshot.effectiveTodayLessons(at: date)
         } else {
-            lessons = Array(snapshot.nextLessons(now: now, count: 8))
+            lessons = snapshot.nextLessons(now: date, count: 8)
         }
-        return LessonListEntry(date: now, lessons: lessons, mode: mode, isEmptySnapshot: false)
+        return LessonListEntry(
+            date: date,
+            lessons: lessons,
+            mode: mode,
+            isEmptySnapshot: false,
+            phase: snapshot.resolvePhase(at: date)
+        )
     }
 }
 
@@ -48,54 +73,80 @@ struct LessonListView: View {
 
     @Environment(\.widgetFamily) private var family
 
+    private let bgColor = Color(red: 0.07, green: 0.08, blue: 0.10)
+    private let secondaryColor = Color(red: 0.66, green: 0.71, blue: 0.75)
+    private let accentColor = Color(red: 0.48, green: 0.86, blue: 0.89)
+    private let amberColor = Color(red: 1.0, green: 0.76, blue: 0.30)
+
     var body: some View {
         let isLarge = family == .systemLarge
-        ZStack {
-            ContainerRelativeShape()
-                .fill(Color(red: 0.07, green: 0.08, blue: 0.10))
-            VStack(alignment: .leading, spacing: 0) {
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
                 Text(entry.mode == "today" ? todayTitle() : "Ближайшие занятия")
                     .font(.system(size: isLarge ? 16 : 14, weight: .bold))
-                    .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
-                    .padding(.bottom, 6)
-                if entry.isEmptySnapshot {
-                    Spacer(minLength: 0)
-                    Text("Нет данных · откройте приложение")
-                        .font(.system(size: 14))
-                        .foregroundColor(Color(red: 0.66, green: 0.71, blue: 0.75))
-                        .frame(maxWidth: .infinity, alignment: .center)
-                    Spacer(minLength: 0)
-                } else if entry.lessons.isEmpty {
-                    Spacer(minLength: 0)
-                    Text("Занятий нет")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                    Spacer(minLength: 0)
-                } else {
-                    ForEach(Array(entry.lessons.prefix(isLarge ? 6 : 3).enumerated()), id: \.element.id) { _, lesson in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(lessonHeader(lesson))
-                                .font(.system(size: isLarge ? 14 : 13, weight: .bold))
-                                .foregroundColor(Color(red: 0.48, green: 0.86, blue: 0.89))
-                                .lineLimit(1)
-                            Text(lesson.subject)
-                                .font(.system(size: isLarge ? 16 : 14.5, weight: .semibold))
-                                .foregroundColor(.white)
-                                .lineLimit(2)
-                        }
-                        .padding(.vertical, 3)
-                    }
-                    Spacer(minLength: 0)
+                    .foregroundColor(secondaryColor)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if let badge = activeTimerBadge() {
+                    Text(badge)
+                        .font(.system(size: isLarge ? 13.5 : 12.5, weight: .bold))
+                        .foregroundColor(amberColor)
+                        .lineLimit(1)
                 }
             }
-            .padding(14)
+            .padding(.bottom, 6)
+
+            if entry.isEmptySnapshot {
+                Spacer(minLength: 0)
+                Text("Нет данных · откройте приложение")
+                    .font(.system(size: 14.5))
+                    .foregroundColor(secondaryColor)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                Spacer(minLength: 0)
+            } else if entry.lessons.isEmpty {
+                Spacer(minLength: 0)
+                Text("Занятий нет")
+                    .font(.system(size: 16.5, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                Spacer(minLength: 0)
+            } else {
+                ForEach(Array(entry.lessons.prefix(isLarge ? 6 : 3).enumerated()), id: \.element.id) { _, lesson in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(lessonHeader(lesson))
+                            .font(.system(size: isLarge ? 14 : 13, weight: .bold))
+                            .foregroundColor(accentColor)
+                            .lineLimit(1)
+                        Text(lesson.subject)
+                            .font(.system(size: isLarge ? 16 : 14.5, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(2)
+                    }
+                    .padding(.vertical, 3)
+                }
+                Spacer(minLength: 0)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .nhtkCardPadding(isSmall: false)
+        .nhtkWidgetBackground(bgColor)
         .widgetURL(URL(string: "nhtk-schedule://open"))
     }
 
+    private func activeTimerBadge() -> String? {
+        switch entry.phase {
+        case .inLesson(let current, _):
+            return "конец: \(WidgetTimeFormat.durationHm(current.endDate.timeIntervalSince(entry.date)))"
+        case .onBreak(_, let next):
+            return "перемена: \(WidgetTimeFormat.durationHm(next.startDate.timeIntervalSince(entry.date)))"
+        default:
+            return nil
+        }
+    }
+
     private func lessonHeader(_ lesson: SharedLesson) -> String {
-        var text = timeRangeShort(lesson)
+        var text = WidgetTimeFormat.timeRange(lesson)
         if entry.mode != "today" {
             text = dayPrefix(lesson) + " · " + text
         }
@@ -107,22 +158,18 @@ struct LessonListView: View {
 
     private func dayPrefix(_ lesson: SharedLesson) -> String {
         let fmt = DateFormatter()
-        fmt.timeZone = collegeTimeZone
+        fmt.timeZone = WidgetTimeFormat.collegeTimeZone
         fmt.dateFormat = "d MMM"
         fmt.locale = Locale(identifier: "ru_RU")
         return fmt.string(from: lesson.startDate)
     }
 
-    private func timeRangeShort(_ lesson: SharedLesson) -> String {
-        "\(hhmm(lesson.startDate))–\(hhmm(lesson.endDate))"
-    }
-
     private func todayTitle() -> String {
         let fmt = DateFormatter()
-        fmt.timeZone = collegeTimeZone
-        fmt.dateFormat = "EEEE, d MMMM"
+        fmt.timeZone = WidgetTimeFormat.collegeTimeZone
+        fmt.dateFormat = "EEE, d MMM"
         fmt.locale = Locale(identifier: "ru_RU")
-        let s = fmt.string(from: Date())
+        let s = fmt.string(from: entry.date)
         return s.prefix(1).uppercased() + s.dropFirst()
     }
 }
@@ -133,7 +180,7 @@ struct TodayWidget: Widget {
             LessonListView(entry: entry)
         }
         .configurationDisplayName("Расписание на сегодня")
-        .description("Все занятия на текущий день")
+        .description("Все занятия на текущий день и таймер пары/перемены")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }

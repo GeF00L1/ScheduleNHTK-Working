@@ -84,18 +84,21 @@ class UpdateService {
   static const MethodChannel _channel =
       MethodChannel(AppConstants.updaterChannel);
 
-  /// Получает текущую установленную версию приложения (из Android PackageInfo либо из констант).
+  /// Получает текущую установленную версию приложения (из Android PackageInfo / iOS Info.plist либо из констант).
   Future<AppVersion> getInstalledVersion() async {
     const fallback = AppVersion(
       major: 1,
-      minor: 3,
+      minor: 4,
       patch: 0,
       buildNumber: AppConstants.appBuildNumber,
     );
     final parsedFallback =
         AppVersion.tryParse(AppConstants.appVersion) ?? fallback;
 
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    final isMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (!isMobile) {
       return parsedFallback;
     }
 
@@ -107,17 +110,21 @@ class UpdateService {
       final versionCode = map['versionCode'] as int?;
       if (versionName.isEmpty) return parsedFallback;
       final combined =
-          versionCode != null ? '$versionName+$versionCode' : versionName;
+          versionCode != null && versionCode > 0 ? '$versionName+$versionCode' : versionName;
       return AppVersion.tryParse(combined) ?? parsedFallback;
     } catch (_) {
       return parsedFallback;
     }
   }
 
-  /// Проверяет наличие новой версии в GitHub Releases, в папке `apk/` ветки `main`
-  /// и в открытых ветках PR репозитория.
+  /// Проверяет наличие новой версии в GitHub Releases, в папке `apk/` (`ipa/` на iOS)
+  /// ветки `main` и в открытых ветках PR репозитория.
   Future<UpdateCheckResult> checkForUpdate() async {
     final current = await getInstalledVersion();
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final packageExt = isIos ? '.ipa' : '.apk';
+    final repoDir = isIos ? 'ipa' : 'apk';
+
     final candidates = <AppReleaseInfo>[];
     var anyNetworkSuccess = false;
     Object? lastError;
@@ -130,19 +137,28 @@ class UpdateService {
         queryParameters: const {'per_page': 10},
       );
       anyNetworkSuccess = true;
-      candidates.addAll(parseReleasesResponse(resp.data));
+      candidates.addAll(
+        parseReleasesResponse(resp.data, extensionFilter: packageExt),
+      );
     } catch (e) {
       lastError = e;
     }
 
-    // 2. Папка apk/ в основной ветке (main)
+    // 2. Папка apk/ (или ipa/ на iOS) в основной ветке (main)
     try {
       final resp = await _dio.get<dynamic>(
         '${AppConstants.githubApiBaseUrl}/repos/'
-        '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/apk',
+        '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/$repoDir',
       );
       anyNetworkSuccess = true;
-      candidates.addAll(parseContentsApkResponse(resp.data, ref: 'main'));
+      candidates.addAll(
+        parseContentsApkResponse(
+          resp.data,
+          ref: 'main',
+          folder: repoDir,
+          extensionFilter: packageExt,
+        ),
+      );
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
         anyNetworkSuccess = true;
@@ -153,7 +169,7 @@ class UpdateService {
       lastError = e;
     }
 
-    // 3. Открытые PR (на случай публикации свежего APK в рабочей ветке до слияния в main)
+    // 3. Открытые PR (на случай публикации свежего пакета в рабочей ветке до слияния в main)
     try {
       final pullsResp = await _dio.get<dynamic>(
         '${AppConstants.githubApiBaseUrl}/repos/'
@@ -167,12 +183,19 @@ class UpdateService {
         try {
           final apkResp = await _dio.get<dynamic>(
             '${AppConstants.githubApiBaseUrl}/repos/'
-            '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/apk',
+            '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/$repoDir',
             queryParameters: {'ref': branch},
           );
-          candidates.addAll(parseContentsApkResponse(apkResp.data, ref: branch));
+          candidates.addAll(
+            parseContentsApkResponse(
+              apkResp.data,
+              ref: branch,
+              folder: repoDir,
+              extensionFilter: packageExt,
+            ),
+          );
         } catch (_) {
-          // Если в конкретной ветке нет папки apk/ — пропускаем.
+          // Если в конкретной ветке нет папки — пропускаем.
         }
       }
     } catch (e) {
@@ -183,7 +206,7 @@ class UpdateService {
     if (!anyNetworkSuccess) {
       try {
         final htmlResp = await _dio.get<String>(
-          '${AppConstants.githubWebRepoUrl}/tree/main/apk',
+          '${AppConstants.githubWebRepoUrl}/tree/main/$repoDir',
           options: Options(
             headers: const {
               'User-Agent': AppConstants.userAgent,
@@ -193,7 +216,13 @@ class UpdateService {
           ),
         );
         anyNetworkSuccess = true;
-        candidates.addAll(parseWebApkTreeFallback(htmlResp.data ?? ''));
+        candidates.addAll(
+          parseWebApkTreeFallback(
+            htmlResp.data ?? '',
+            folder: repoDir,
+            extensionFilter: packageExt,
+          ),
+        );
       } catch (e) {
         lastError = e;
       }
@@ -208,9 +237,13 @@ class UpdateService {
   }
 
   /// Разбор ответа `/repos/{owner}/{repo}/releases`.
-  static List<AppReleaseInfo> parseReleasesResponse(dynamic data) {
+  static List<AppReleaseInfo> parseReleasesResponse(
+    dynamic data, {
+    String extensionFilter = '.apk',
+  }) {
     if (data is! List) return const [];
     final result = <AppReleaseInfo>[];
+    final ext = extensionFilter.toLowerCase();
 
     for (final item in data) {
       if (item is! Map) continue;
@@ -230,7 +263,7 @@ class UpdateService {
         for (final asset in assets) {
           if (asset is! Map) continue;
           final assetName = (asset['name'] as String?) ?? '';
-          if (!assetName.toLowerCase().endsWith('.apk')) continue;
+          if (!assetName.toLowerCase().endsWith(ext)) continue;
           final downloadUrl = (asset['browser_download_url'] as String?) ?? '';
           if (downloadUrl.isEmpty) continue;
           final version = AppVersion.tryParse(assetName) ??
@@ -255,18 +288,21 @@ class UpdateService {
     return result;
   }
 
-  /// Разбор ответа `/repos/{owner}/{repo}/contents/apk`.
+  /// Разбор ответа `/repos/{owner}/{repo}/contents/{folder}`.
   static List<AppReleaseInfo> parseContentsApkResponse(
     dynamic data, {
     required String ref,
+    String folder = 'apk',
+    String extensionFilter = '.apk',
   }) {
     if (data is! List) return const [];
     final result = <AppReleaseInfo>[];
+    final ext = extensionFilter.toLowerCase();
 
     for (final item in data) {
       if (item is! Map) continue;
       final name = (item['name'] as String?) ?? '';
-      if (!name.toLowerCase().endsWith('.apk')) continue;
+      if (!name.toLowerCase().endsWith(ext)) continue;
       final version = AppVersion.tryParse(name);
       if (version == null) continue;
 
@@ -274,13 +310,13 @@ class UpdateService {
       final encodedRef = Uri.encodeComponent(ref);
       final rawUrl = (item['download_url'] as String?)?.isNotEmpty == true
           ? item['download_url'] as String
-          : '${AppConstants.githubWebRepoUrl}/raw/$encodedRef/apk/$encodedName';
+          : '${AppConstants.githubWebRepoUrl}/raw/$encodedRef/$folder/$encodedName';
       final apiRawUrl = '${AppConstants.githubApiBaseUrl}/repos/'
-          '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/apk/'
+          '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/$folder/'
           '$encodedName?ref=$encodedRef';
       final htmlUrl = (item['html_url'] as String?)?.isNotEmpty == true
           ? item['html_url'] as String
-          : '${AppConstants.githubWebRepoUrl}/blob/$encodedRef/apk/$encodedName';
+          : '${AppConstants.githubWebRepoUrl}/blob/$encodedRef/$folder/$encodedName';
       final size = item['size'] is int ? item['size'] as int : null;
 
       result.add(
@@ -313,10 +349,15 @@ class UpdateService {
     return branches.toList();
   }
 
-  /// Резервный поиск имён `app-release-v*.apk` в HTML страницы папки `apk/`.
-  static List<AppReleaseInfo> parseWebApkTreeFallback(String html) {
+  /// Резервный поиск имён `app-release-v*.apk` / `.ipa` в HTML страницы папки.
+  static List<AppReleaseInfo> parseWebApkTreeFallback(
+    String html, {
+    String folder = 'apk',
+    String extensionFilter = '.apk',
+  }) {
+    final escapedExt = RegExp.escape(extensionFilter);
     final matches = RegExp(
-      r'app-release-v\d+\.\d+\.\d+(?:\+\d+)?(?:-[0-9A-Za-z._-]+)?\.apk',
+      'app-release-v\\d+\\.\\d+\\.\\d+(?:\\+\\d+)?(?:-[0-9A-Za-z._-]+)?$escapedExt',
     ).allMatches(html);
     final seen = <String>{};
     final result = <AppReleaseInfo>[];
@@ -330,11 +371,13 @@ class UpdateService {
         AppReleaseInfo(
           version: version,
           fileName: name,
-          downloadUrl: '${AppConstants.githubWebRepoUrl}/raw/main/apk/$encoded',
+          downloadUrl:
+              '${AppConstants.githubWebRepoUrl}/raw/main/$folder/$encoded',
           apiRawDownloadUrl: '${AppConstants.githubApiBaseUrl}/repos/'
               '${AppConstants.githubOwner}/${AppConstants.githubRepo}'
-              '/contents/apk/$encoded?ref=main',
-          htmlUrl: '${AppConstants.githubWebRepoUrl}/blob/main/apk/$encoded',
+              '/contents/$folder/$encoded?ref=main',
+          htmlUrl:
+              '${AppConstants.githubWebRepoUrl}/blob/main/$folder/$encoded',
         ),
       );
     }

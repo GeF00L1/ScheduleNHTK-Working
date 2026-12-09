@@ -1,9 +1,10 @@
-name: Build Android APK
+name: Build Android APK & iOS IPA
 
 on:
   push:
     paths-ignore:
       - 'apk/**'
+      - 'ipa/**'
       - 'README.md'
   workflow_dispatch:
 
@@ -12,6 +13,7 @@ permissions:
 
 jobs:
   build-apk:
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -73,49 +75,10 @@ jobs:
           echo "$OUT"
           if [ $CODE -ne 0 ]; then
             while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error title=build::$line"
+              [ -n "$line" ] && echo "::error title=build-apk::$line"
             done <<< "$(echo "$OUT" | tail -n 35)"
           fi
           exit $CODE
-
-      - name: Save working APK to apk/ directory
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        id: save_apk
-        shell: bash
-        run: |
-          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
-          DATE_UTC=$(date -u +%Y-%m-%d)
-          APK_NAME="app-release-v${VERSION}-${DATE_UTC}.apk"
-          mkdir -p apk
-          rm -f apk/*.apk
-          cp build/app/outputs/flutter-apk/app-release.apk "apk/${APK_NAME}"
-          ls -lh "apk/${APK_NAME}"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "apk_path=apk/${APK_NAME}" >> "$GITHUB_OUTPUT"
-          git config user.name "GeF00L1"
-          git config user.email "195656424+GeF00L1@users.noreply.github.com"
-          git add -A apk/
-          if ! git diff --cached --quiet; then
-            git commit -m "release: рабочий APK v${VERSION}-${DATE_UTC}"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
-
-      - name: Publish GitHub Release on main
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          VERSION="${{ steps.save_apk.outputs.version }}"
-          APK_PATH="${{ steps.save_apk.outputs.apk_path }}"
-          TAG="v${VERSION}"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${APK_PATH}" --clobber
-          else
-            gh release create "${TAG}" "${APK_PATH}" \
-              --title "Расписание НХТК v${VERSION}" \
-              --notes "Актуальная сборка приложения Расписание НХТК (${VERSION})."
-          fi
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
@@ -123,3 +86,173 @@ jobs:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+  build-ios:
+    name: Build iOS IPA
+    runs-on: macos-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies & configure CocoaPods
+        shell: bash
+        run: |
+          set +e
+          flutter pub get
+          OUT=$(flutter build ios --config-only --release --no-codesign 2>&1)
+          CODE=$?
+          echo "$OUT"
+          if [ $CODE -ne 0 ]; then
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=ios-config::$line"
+            done <<< "$(echo "$OUT" | tail -n 35)"
+            exit $CODE
+          fi
+
+      - name: Attach WidgetKit Extension target (ScheduleWidgetExtension)
+        shell: bash
+        run: |
+          set +e
+          if ! ruby -e "require 'xcodeproj'" 2>/dev/null; then
+            gem install xcodeproj --user-install --no-document
+            USER_GEM_DIR="$(ruby -e 'puts Gem.user_dir')"
+            export GEM_PATH="${USER_GEM_DIR}:${GEM_PATH:-$(gem env path)}"
+          fi
+          OUT=$(ruby ios/scripts/attach_widget_extension.rb 2>&1)
+          CODE=$?
+          echo "$OUT"
+          if [ $CODE -ne 0 ]; then
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=ios-widget-setup::$line"
+            done <<< "$(echo "$OUT" | tail -n 25)"
+            exit $CODE
+          fi
+
+      - name: Build unsigned iOS app & WidgetKit extension
+        shell: bash
+        run: |
+          set +e
+          OUT=$(flutter build ios --release --no-codesign 2>&1)
+          CODE=$?
+          echo "$OUT"
+          if [ $CODE -ne 0 ]; then
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=build-ios::$line"
+            done <<< "$(echo "$OUT" | tail -n 45)"
+            exit $CODE
+          fi
+
+      - name: Package Runner.app into installable IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d build/ios/iphoneos/Runner.app
+          test -d build/ios/iphoneos/Runner.app/Frameworks/Flutter.framework
+          test -d build/ios/iphoneos/Runner.app/Frameworks/App.framework
+          test -d build/ios/iphoneos/Runner.app/PlugIns/ScheduleWidgetExtension.appex
+          rm -rf build/ipa_stage
+          mkdir -p build/ipa_stage/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa_stage/Payload/Runner.app
+          (cd build/ipa_stage && ditto -c -k --sequesterRsrc --keepParent Payload app-release.ipa)
+          ls -lh build/ipa_stage/app-release.ipa
+
+      - name: Upload release IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-ipa
+          path: build/ipa_stage/app-release.ipa
+          if-no-files-found: error
+
+  publish:
+    name: Save APK & IPA and Publish Release
+    needs: [build-apk, build-ios]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: app-release-apk
+          path: artifacts/apk
+
+      - name: Download IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: app-release-ipa
+          path: artifacts/ipa
+
+      - name: Save working APK & IPA to repository
+        id: save_packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          DATE_UTC=$(date -u +%Y-%m-%d)
+          APK_NAME="app-release-v${VERSION}-${DATE_UTC}.apk"
+          IPA_NAME="app-release-v${VERSION}-${DATE_UTC}.ipa"
+
+          mkdir -p apk ipa
+
+          # На ветке main не перезаписываем бинарники той же версии, если они уже пришли из PR
+          EXISTING_APK=$(ls apk/app-release-v${VERSION}-*.apk 2>/dev/null | head -n 1 || true)
+          EXISTING_IPA=$(ls ipa/app-release-v${VERSION}-*.ipa 2>/dev/null | head -n 1 || true)
+
+          if [ "${GITHUB_REF}" = "refs/heads/main" ] && [ -n "${EXISTING_APK}" ] && [ -n "${EXISTING_IPA}" ]; then
+            FINAL_APK="${EXISTING_APK}"
+            FINAL_IPA="${EXISTING_IPA}"
+            echo "Packages for v${VERSION} already present on main: ${FINAL_APK}, ${FINAL_IPA}"
+          else
+            rm -f apk/*.apk ipa/*.ipa
+            cp artifacts/apk/app-release.apk "apk/${APK_NAME}"
+            cp artifacts/ipa/app-release.ipa "ipa/${IPA_NAME}"
+            FINAL_APK="apk/${APK_NAME}"
+            FINAL_IPA="ipa/${IPA_NAME}"
+            git config user.name "GeF00L1"
+            git config user.email "195656424+GeF00L1@users.noreply.github.com"
+            git add -A apk/ ipa/
+            if ! git diff --cached --quiet; then
+              git commit -m "release: рабочие сборки APK и IPA v${VERSION}-${DATE_UTC}"
+              git push origin "HEAD:${GITHUB_REF_NAME}"
+            fi
+          fi
+
+          ls -lh "${FINAL_APK}" "${FINAL_IPA}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=${FINAL_APK}" >> "$GITHUB_OUTPUT"
+          echo "ipa_path=${FINAL_IPA}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release on main
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION="${{ steps.save_packages.outputs.version }}"
+          APK_PATH="${{ steps.save_packages.outputs.apk_path }}"
+          IPA_PATH="${{ steps.save_packages.outputs.ipa_path }}"
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APK_PATH}" "${IPA_PATH}" --clobber
+          else
+            gh release create "${TAG}" "${APK_PATH}" "${IPA_PATH}" \
+              --title "Расписание НХТК v${VERSION} (Android APK + iOS IPA)" \
+              --notes "Актуальные сборки приложения Расписание НХТК (${VERSION}) для Android (.apk) и iOS (.ipa с виджетами WidgetKit)."
+          fi

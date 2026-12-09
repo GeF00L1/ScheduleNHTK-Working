@@ -106,6 +106,29 @@ void main() {
       expect(best!.version.fullLabel, '1.4.0+5');
       expect(best.notes, 'Улучшения виджетов и расписания');
     });
+
+    test('разбирает пакеты .ipa для iOS из релизов и папки ipa/', () {
+      final iosFromContents = UpdateService.parseContentsApkResponse(
+        [
+          {
+            'name': 'app-release-v1.4.0+5-2026-12-08.ipa',
+            'size': 28500000,
+            'download_url':
+                'https://raw.githubusercontent.com/GeF00L1/ScheduleNHTK-Working/main/ipa/app-release-v1.4.0+5-2026-12-08.ipa',
+            'html_url':
+                'https://github.com/GeF00L1/ScheduleNHTK-Working/blob/main/ipa/app-release-v1.4.0%2B5-2026-12-08.ipa',
+          },
+        ],
+        ref: 'main',
+        folder: 'ipa',
+        extensionFilter: '.ipa',
+      );
+
+      expect(iosFromContents, hasLength(1));
+      expect(iosFromContents.first.version.fullLabel, '1.4.0+5');
+      expect(iosFromContents.first.fileName,
+          'app-release-v1.4.0+5-2026-12-08.ipa');
+    });
   });
 
   group('AppUpdateCard UI', () {

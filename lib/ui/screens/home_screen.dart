@@ -11,6 +11,7 @@ import '../../providers.dart';
 import '../../schedule/models.dart';
 import '../responsive.dart';
 import '../widgets/app_update_card.dart';
+import '../widgets/break_indicator.dart';
 import '../widgets/lesson_card.dart';
 import '../widgets/lesson_details.dart';
 import 'group_pick_screen.dart';
@@ -78,18 +79,14 @@ class HomeScreen extends ConsumerWidget {
                                   _EmptyTodayCard(
                                       marginH: layout.horizontalMargin)
                                 else
-                                  ...lessons.map((l) {
-                                    final next = _nextLesson(lessons, nowMs);
-                                    return LessonCard(
-                                      lesson: l,
-                                      nowMs: nowMs,
-                                      isNext: next?.startMs == l.startMs &&
-                                          lessonState(nowMs, l) ==
-                                              LessonState.upcoming,
-                                      onTap: () =>
-                                          showLessonDetails(context, l),
-                                    );
-                                  }),
+                                  ...buildDayLessonWidgetsWithBreaks(
+                                    lessons: lessons,
+                                    nowMs: nowMs,
+                                    highlightNextStartMs:
+                                        _nextLesson(lessons, nowMs)?.startMs,
+                                    onTapLesson: (l) =>
+                                        showLessonDetails(context, l),
+                                  ),
                               ],
                             );
                           },
@@ -224,7 +221,7 @@ class _HeaderCard extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Ближайшая/текущая пара
+// Ближайшая/текущая пара и таймер перемены
 // ---------------------------------------------------------------------------
 
 class _NextLessonHero extends StatelessWidget {
@@ -240,38 +237,81 @@ class _NextLessonHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Lesson? current;
-    Lesson? next;
-    for (final l in lessons) {
-      if (lessonState(nowMs, l) == LessonState.current && current == null) {
-        current = l;
-      }
-      if (l.startMs > nowMs && (next == null || l.startMs < next.startMs)) {
-        next = l;
-      }
-    }
-
-    final hero = current ?? next;
+    final status = resolveDayTimerStatus(lessons, nowMs);
+    final hero = status.currentLesson ?? status.nextLesson;
     if (hero == null) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isCurrent = current != null;
+    final isCurrent = status.phase == DayTimerPhase.inLesson;
+    final isBreak = status.phase == DayTimerPhase.onBreak;
 
     final start = collegeTime(hero.startMs);
     final end = collegeTime(hero.endMs);
     final timeText =
         '${hhmm(start.hour, start.minute)}–${hhmm(end.hour, end.minute)}';
 
+    final List<Color> gradientColors;
+    final IconData badgeIcon;
+    final String badgeText;
+    final String timerLine;
+    String? secondaryTimerLine;
+
+    if (isCurrent) {
+      gradientColors = [
+        scheme.primary,
+        scheme.primary.withOpacity(0.75),
+      ];
+      badgeIcon = Icons.play_circle_rounded;
+      final pairPrefix = hero.pairNo != null ? '${hero.pairNo} пара · ' : '';
+      badgeText = '${pairPrefix}Идёт сейчас';
+      final leftHm = hoursMinutesLeft(nowMs, hero.endMs, liveSeconds: true);
+      final digital = countdownText(nowMs, hero.endMs);
+      timerLine = 'Пара закончится через $leftHm ($digital)';
+
+      final nextBreakMs = status.nextBreakAfterCurrentMs;
+      if (nextBreakMs != null && status.nextLesson != null) {
+        final nextRooms = status.nextLesson!.roomsText;
+        final roomHint = nextRooms.isNotEmpty ? ' · далее ауд. $nextRooms' : '';
+        secondaryTimerLine =
+            'Затем перемена ${formatDurationHm(nextBreakMs)}$roomHint';
+      }
+    } else if (isBreak) {
+      gradientColors = [
+        const Color(0xFFB45309),
+        const Color(0xFFD97706),
+      ];
+      badgeIcon = Icons.free_breakfast_rounded;
+      final breakStart = collegeTime(status.previousLesson!.endMs);
+      final breakEnd = collegeTime(hero.startMs);
+      final totalBreak = formatDurationHm(status.breakTotalMs ?? 0);
+      badgeText =
+          'Сейчас перемена · ${hhmm(breakStart.hour, breakStart.minute)}–${hhmm(breakEnd.hour, breakEnd.minute)} ($totalBreak)';
+      final leftHm = hoursMinutesLeft(nowMs, hero.startMs, liveSeconds: true);
+      final digital = countdownText(nowMs, hero.startMs);
+      timerLine = 'Перемена закончится через $leftHm ($digital)';
+    } else {
+      gradientColors = [
+        scheme.primary,
+        scheme.primary.withOpacity(0.75),
+      ];
+      badgeIcon = Icons.upcoming_rounded;
+      final pairPrefix = hero.pairNo != null ? '${hero.pairNo} пара · ' : '';
+      badgeText = '${pairPrefix}Следующая пара';
+      final leftHm = hoursMinutesLeft(nowMs, hero.startMs, liveSeconds: true);
+      final digital = countdownText(nowMs, hero.startMs);
+      timerLine = 'Начнётся через $leftHm ($digital)';
+    }
+
+    const fgColor = Colors.white;
+    final fgColorEffective = isBreak ? fgColor : scheme.onPrimary;
+
     return Container(
       margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            scheme.primary,
-            scheme.primary.withOpacity(0.75),
-          ],
+          colors: gradientColors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -283,16 +323,16 @@ class _NextLessonHero extends StatelessWidget {
           Row(
             children: [
               Icon(
-                isCurrent ? Icons.play_circle_rounded : Icons.upcoming_rounded,
-                color: scheme.onPrimary,
+                badgeIcon,
+                color: fgColorEffective,
                 size: 20,
               ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  isCurrent ? 'Идёт сейчас' : 'Следующая пара',
+                  badgeText,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: scheme.onPrimary,
+                    color: fgColorEffective,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -300,10 +340,20 @@ class _NextLessonHero extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          if (isBreak)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                'Следующая пара:',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: fgColorEffective.withOpacity(0.85),
+                ),
+              ),
+            ),
           Text(
             hero.subject,
             style: theme.textTheme.titleMedium?.copyWith(
-              color: scheme.onPrimary,
+              color: fgColorEffective,
               fontWeight: FontWeight.w700,
             ),
             maxLines: 3,
@@ -317,26 +367,64 @@ class _NextLessonHero extends StatelessWidget {
               _HeroChip(
                 icon: Icons.schedule_rounded,
                 text: timeText,
+                color: fgColorEffective,
               ),
               if (hero.roomsText.isNotEmpty)
                 _HeroChip(
                   icon: Icons.meeting_room_rounded,
                   text: hero.roomsText,
+                  color: fgColorEffective,
                 ),
             ],
           ),
           if (hero.teachersText.isNotEmpty) ...[
             const SizedBox(height: 6),
-            _HeroChip(icon: Icons.person_rounded, text: hero.teachersText),
+            _HeroChip(
+              icon: Icons.person_rounded,
+              text: hero.teachersText,
+              color: fgColorEffective,
+            ),
           ],
-          const SizedBox(height: 10),
-          Text(
-            isCurrent
-                ? 'До конца: ${countdownText(nowMs, hero.endMs)}'
-                : 'Начнётся ${timeUntilText(nowMs, hero.startMs)}',
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: scheme.onPrimary,
-              fontWeight: FontWeight.w700,
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.18),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.timer_outlined,
+                      size: 17,
+                      color: fgColorEffective,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        timerLine,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: fgColorEffective,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (secondaryTimerLine != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    secondaryTimerLine,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: fgColorEffective.withOpacity(0.9),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -346,24 +434,27 @@ class _NextLessonHero extends StatelessWidget {
 }
 
 class _HeroChip extends StatelessWidget {
-  const _HeroChip({required this.icon, required this.text});
+  const _HeroChip({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
   final IconData icon;
   final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: scheme.onPrimary.withOpacity(0.9)),
+        Icon(icon, size: 15, color: color.withOpacity(0.9)),
         const SizedBox(width: 5),
         Flexible(
           child: Text(
             text,
-            style:
-                theme.textTheme.labelMedium?.copyWith(color: scheme.onPrimary),
+            style: theme.textTheme.labelMedium?.copyWith(color: color),
           ),
         ),
       ],
