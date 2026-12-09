@@ -157,6 +157,8 @@ jobs:
         run: |
           set -euo pipefail
           test -d build/ios/iphoneos/Runner.app
+          test -d build/ios/iphoneos/Runner.app/Frameworks/Flutter.framework
+          test -d build/ios/iphoneos/Runner.app/Frameworks/App.framework
           test -d build/ios/iphoneos/Runner.app/PlugIns/ScheduleWidgetExtension.appex
           rm -rf build/ipa_stage
           mkdir -p build/ipa_stage/Payload

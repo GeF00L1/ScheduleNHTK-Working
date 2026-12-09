@@ -113,19 +113,17 @@ build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 # Размещаем 'Embed App Extensions' сразу после 'Resources' (до '[CP] Embed Pods Frameworks'
 # и 'Thin Binary'), а 'Thin Binary' оставляем последним шагом — это устраняет цикл
 # сборки Xcode 15/16+ (ExtractAppIntentsMetadata ↔ Thin Binary).
+# Важно: используем ObjectList#move (а не delete + Array#push), чтобы сохранить счётчик ссылок PBXObject!
 phases = runner_target.build_phases
-phases.delete(embed_phase)
 res_idx = phases.index(runner_target.resources_build_phase)
-if res_idx
-  phases.insert(res_idx + 1, embed_phase)
-else
-  phases.push(embed_phase)
+if res_idx && phases.include?(embed_phase)
+  target_idx = phases.index(embed_phase) < res_idx ? res_idx : res_idx + 1
+  phases.move(embed_phase, target_idx)
 end
 
 thin_phase = phases.find { |p| p.respond_to?(:name) && p.name == 'Thin Binary' }
-if thin_phase
-  phases.delete(thin_phase)
-  phases.push(thin_phase)
+if thin_phase && phases.include?(thin_phase)
+  phases.move(thin_phase, phases.count - 1)
 end
 
 puts "Runner build phases order: #{phases.map(&:display_name).join(' -> ')}"
