@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nhtk_schedule/core/countdown.dart';
 import 'package:nhtk_schedule/core/tz.dart';
+import 'package:nhtk_schedule/providers.dart';
 import 'package:nhtk_schedule/schedule/models.dart';
 import 'package:nhtk_schedule/ui/responsive.dart';
+import 'package:nhtk_schedule/ui/screens/home_screen.dart';
 import 'package:nhtk_schedule/ui/widgets/break_indicator.dart';
+
+class _TestGroupController extends GroupController {
+  @override
+  Future<String?> build() async => '221';
+}
 
 void main() {
   setUpAll(ensureTimezones);
@@ -135,4 +143,58 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Главный экран: без контейнера учебных недель, без карточек синхронизации/обновления и с выровненной иконкой синхронизации в header',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final lessons = buildDayLessons();
+      final duringLessonMs = lessons[0].startMs + 15 * 60 * 1000;
+      final dayKey = dayKeyOf(duringLessonMs);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            selectedGroupProvider.overrideWith(_TestGroupController.new),
+            nowTickerProvider.overrideWith((ref) => Stream.value(duringLessonMs)),
+            connectivityProvider.overrideWith((ref) => Stream.value(true)),
+            dayLessonsProvider(('221', dayKey))
+                .overrideWith((ref) => Stream.value(lessons)),
+          ],
+          child: const MaterialApp(home: HomeScreen()),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.text('Расписание НХТК');
+      final syncIconFinder = find.byIcon(Icons.sync_rounded);
+      expect(titleFinder, findsOneWidget);
+      expect(syncIconFinder, findsOneWidget);
+
+      final titleCenter = tester.getCenter(titleFinder);
+      final syncCenter = tester.getCenter(syncIconFinder);
+      // Иконка справа от заголовка и выровнена по одной горизонтали
+      expect(syncCenter.dx, greaterThan(titleCenter.dx));
+      expect((titleCenter.dy - syncCenter.dy).abs(), lessThan(0.5));
+
+      // Под номером группы нет блока учебных недель
+      expect(find.text('Группа 221'), findsOneWidget);
+      expect(find.textContaining('неделя'), findsNothing);
+      expect(find.textContaining('Расписание занятий'), findsNothing);
+
+      // На главной нет карточек синхронизации и проверки обновлений
+      expect(find.text('Синхронизация расписания'), findsNothing);
+      expect(find.text('Проверить обновления'), findsNothing);
+      expect(find.text('Обновление приложения'), findsNothing);
+
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

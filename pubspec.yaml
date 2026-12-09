@@ -1,7 +1,7 @@
 name: nhtk_schedule
 description: Расписание НХТК им. Д. И. Менделеева — реальное расписание с сайта колледжа без авторизации, виджеты и напоминания.
 publish_to: 'none'
-version: 1.4.0+5
+version: 1.4.1+6
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

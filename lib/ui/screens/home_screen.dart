@@ -1,4 +1,4 @@
-/// Главный экран: сводка дня, ближайшая пара, занятия сегодня, синхронизация.
+/// Главный экран: сводка дня, текущая/ближайшая пара с таймером и занятия сегодня.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,9 +10,7 @@ import '../../core/tz.dart';
 import '../../providers.dart';
 import '../../schedule/models.dart';
 import '../responsive.dart';
-import '../widgets/app_update_card.dart';
 import '../widgets/break_indicator.dart';
-import '../widgets/lesson_card.dart';
 import '../widgets/lesson_details.dart';
 import 'group_pick_screen.dart';
 
@@ -33,7 +31,35 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Расписание НХТК'),
+        automaticallyImplyLeading: false,
+        titleSpacing: 0,
+        title: Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: ScreenLayout.maxContentWidth,
+            ),
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: layout.horizontalMargin,
+                right: (layout.horizontalMargin - 12).clamp(0.0, 24.0),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Расписание НХТК',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (group != null) const _HeaderSyncButton(),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
       body: group == null
           ? const _NoGroupBody()
@@ -91,8 +117,6 @@ class HomeScreen extends ConsumerWidget {
                             );
                           },
                         ),
-                        _SyncCard(marginH: layout.horizontalMargin),
-                        AppUpdateCard(marginH: layout.horizontalMargin),
                       ],
                     ),
                   ),
@@ -113,11 +137,46 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+/// Кнопка синхронизации справа в шапке (header), выровненная по горизонтали с заголовком.
+class _HeaderSyncButton extends ConsumerWidget {
+  const _HeaderSyncButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(syncStatusProvider);
+
+    return IconButton(
+      tooltip: 'Синхронизировать расписание',
+      onPressed: status.running
+          ? null
+          : () async {
+              await ref
+                  .read(syncStatusProvider.notifier)
+                  .runSync(force: true);
+              if (!context.mounted) return;
+              final err = ref.read(syncStatusProvider).lastError;
+              if (err != null && err.isNotEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(err)),
+                );
+              }
+            },
+      icon: status.running
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            )
+          : const Icon(Icons.sync_rounded),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
-// Заголовок: группа, дата, неделя
+// Карточка группы (компактная, без блока учебных недель под номером группы)
 // ---------------------------------------------------------------------------
 
-class _HeaderCard extends ConsumerWidget {
+class _HeaderCard extends StatelessWidget {
   const _HeaderCard({
     required this.group,
     required this.nowMs,
@@ -129,90 +188,55 @@ class _HeaderCard extends ConsumerWidget {
   final double marginH;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final t = collegeTime(nowMs);
-    final dateLabel =
-        '${fullDateRu(t.weekday, t.day, t.month)} ${t.year} года';
-
-    final period = ref.watch(periodInfoProvider).value;
-    String? weekLabel;
-    if (period?.start != null) {
-      final start = period!.start!;
-      final days = DateTime(t.year, t.month, t.day)
-          .difference(DateTime(start.year, start.month, start.day))
-          .inDays;
-      final week = (days ~/ 7) + 1;
-      if (week >= 1) weekLabel = '$week-я неделя';
-    }
+    final dateLabel = fullDateRu(t.weekday, t.day, t.month);
 
     return Card(
       margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: scheme.primaryContainer,
-                  child: Icon(Icons.groups_rounded, color: scheme.primary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Группа $group',
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        'НХТК им. Д. И. Менделеева',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+            CircleAvatar(
+              backgroundColor: scheme.primaryContainer,
+              child: Icon(Icons.groups_rounded, color: scheme.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Группа $group',
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Сменить группу',
-                  icon: const Icon(Icons.swap_horiz_rounded),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            const GroupPickScreen(fromSettings: true),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const Divider(height: 20),
-            Text(
-              dateLabel,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            if (weekLabel != null)
-              Text(
-                weekLabel,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+                  const SizedBox(height: 2),
+                  Text(
+                    dateLabel,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-            if (period != null)
-              Text(
-                period.title,
-                style:
-                    theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+            ),
+            IconButton(
+              tooltip: 'Сменить группу',
+              icon: const Icon(Icons.swap_horiz_rounded),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const GroupPickScreen(fromSettings: true),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -588,81 +612,6 @@ class _NoGroupBody extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.all(24),
         child: Text('Выберите учебную группу в настройках.'),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Карточка синхронизации
-// ---------------------------------------------------------------------------
-
-class _SyncCard extends ConsumerWidget {
-  const _SyncCard({required this.marginH});
-  final double marginH;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final status = ref.watch(syncStatusProvider);
-    final lastInfo = ref.watch(lastSyncInfoProvider).value;
-
-    String subtitle;
-    if (status.running) {
-      subtitle = 'Обновляем...';
-    } else if (lastInfo != null && lastInfo.ms != null) {
-      if (lastInfo.ok) {
-        subtitle = 'Обновлено: ${formatDateTimeCollege(lastInfo.ms!)}';
-      } else {
-        subtitle = 'Последняя удачная: ${formatDateTimeCollege(lastInfo.ms!)}';
-      }
-    } else {
-      subtitle = 'Ещё не синхронизировано';
-    }
-
-    return Card(
-      margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        child: ListTile(
-          leading: status.running
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2.2))
-              : Icon(
-                  lastInfo?.ok ?? false
-                      ? Icons.cloud_done_outlined
-                      : Icons.cloud_off_outlined,
-                  color: lastInfo?.ok ?? false ? AppThemeColors.green : null,
-                ),
-          title: Text(
-            'Синхронизация расписания',
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(subtitle),
-              if (!status.running && status.lastError != null)
-                Text(
-                  status.lastError!,
-                  style: TextStyle(color: scheme.error),
-                ),
-            ],
-          ),
-          trailing: IconButton(
-            tooltip: 'Обновить расписание',
-            onPressed: status.running
-                ? null
-                : () => ref
-                    .read(syncStatusProvider.notifier)
-                    .runSync(force: true),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ),
       ),
     );
   }
