@@ -108,7 +108,7 @@ class UpdateController extends StateNotifier<UpdateState> {
                 const AppVersion(
                   major: 1,
                   minor: 4,
-                  patch: 0,
+                  patch: 1,
                   buildNumber: AppConstants.appBuildNumber,
                 ),
           ),
