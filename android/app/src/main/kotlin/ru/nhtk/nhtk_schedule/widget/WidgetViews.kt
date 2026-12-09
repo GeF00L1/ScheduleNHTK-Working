@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -79,7 +81,7 @@ data class WidgetMetrics(
     }
 }
 
-/** Построение адаптивных RemoteViews для виджетов расписания. */
+/** Построение адаптивных RemoteViews для виджетов расписания с таймерами пар и перемен. */
 object WidgetViews {
 
     private fun dpToPx(context: Context, dp: Int): Int =
@@ -108,7 +110,8 @@ object WidgetViews {
         timeId: Int,
         roomId: Int,
         teacherId: Int,
-        countdownId: Int
+        countdownId: Int,
+        chronoId: Int
     ) {
         val padH: Int
         val padV: Int
@@ -118,6 +121,7 @@ object WidgetViews {
         val roomSp: Float
         val teacherSp: Float
         val countdownSp: Float
+        val chronoSp: Float
 
         when {
             metrics.isCompactWidth -> {
@@ -128,7 +132,8 @@ object WidgetViews {
                 timeSp = 14.5f
                 roomSp = 13.5f
                 teacherSp = 13f
-                countdownSp = 14f
+                countdownSp = 13.5f
+                chronoSp = 13f
             }
             metrics.isExtraWide -> {
                 padH = 18
@@ -138,7 +143,8 @@ object WidgetViews {
                 timeSp = 18.5f
                 roomSp = 17f
                 teacherSp = 16f
-                countdownSp = 18f
+                countdownSp = 17.5f
+                chronoSp = 16.5f
             }
             metrics.isWideWidth -> {
                 padH = 16
@@ -148,7 +154,8 @@ object WidgetViews {
                 timeSp = 17.5f
                 roomSp = 16f
                 teacherSp = 15f
-                countdownSp = 16.5f
+                countdownSp = 16f
+                chronoSp = 15f
             }
             else -> {
                 padH = 14
@@ -158,7 +165,8 @@ object WidgetViews {
                 timeSp = 16f
                 roomSp = 15f
                 teacherSp = 14f
-                countdownSp = 15.5f
+                countdownSp = 15f
+                chronoSp = 14f
             }
         }
 
@@ -181,6 +189,7 @@ object WidgetViews {
         rv.setTextViewTextSize(roomId, TypedValue.COMPLEX_UNIT_SP, roomSp)
         rv.setTextViewTextSize(teacherId, TypedValue.COMPLEX_UNIT_SP, teacherSp)
         rv.setTextViewTextSize(countdownId, TypedValue.COMPLEX_UNIT_SP, countdownSp)
+        rv.setTextViewTextSize(chronoId, TypedValue.COMPLEX_UNIT_SP, chronoSp)
         rv.setInt(subjectId, "setMaxLines", subjectMaxLines)
     }
 
@@ -194,7 +203,44 @@ object WidgetViews {
         }
     }
 
-    /** Виджет «Следующая пара». */
+    private fun bindCountdownRow(
+        rv: RemoteViews,
+        timerRowId: Int,
+        countdownId: Int,
+        chronoId: Int,
+        label: String,
+        targetEpochMs: Long?,
+        nowMs: Long,
+        showLiveChrono: Boolean
+    ) {
+        if (label.isBlank()) {
+            rv.setTextViewText(countdownId, "")
+            rv.setChronometer(chronoId, SystemClock.elapsedRealtime(), null, false)
+            rv.setViewVisibility(chronoId, View.GONE)
+            rv.setViewVisibility(timerRowId, View.GONE)
+            return
+        }
+
+        rv.setViewVisibility(timerRowId, View.VISIBLE)
+        rv.setTextViewText(countdownId, label)
+        rv.setViewVisibility(countdownId, View.VISIBLE)
+
+        val diff = if (targetEpochMs != null) targetEpochMs - nowMs else 0L
+        if (showLiveChrono &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            diff in 1_000L..(12L * 3600_000L)
+        ) {
+            val baseRealtime = SystemClock.elapsedRealtime() + diff
+            rv.setChronometerCountDown(chronoId, true)
+            rv.setChronometer(chronoId, baseRealtime, "(%s)", true)
+            rv.setViewVisibility(chronoId, View.VISIBLE)
+        } else {
+            rv.setChronometer(chronoId, SystemClock.elapsedRealtime(), null, false)
+            rv.setViewVisibility(chronoId, View.GONE)
+        }
+    }
+
+    /** Виджет «Следующая пара» (с таймером до конца пары и таймером перемены). */
     fun buildNextLesson(context: Context, metrics: WidgetMetrics): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_next_pair)
         applySingleCardTypography(
@@ -207,75 +253,30 @@ object WidgetViews {
             timeId = R.id.wnp_time,
             roomId = R.id.wnp_room,
             teacherId = R.id.wnp_teacher,
-            countdownId = R.id.wnp_countdown
+            countdownId = R.id.wnp_countdown,
+            chronoId = R.id.wnp_chrono
         )
 
-        val snapshot = WSnapshot.load(context)
-        val now = System.currentTimeMillis()
-
-        if (snapshot == null) {
-            rv.setTextViewText(R.id.wnp_label, "Расписание НХТК")
-            rv.setTextViewText(R.id.wnp_subject, "Нет данных")
-            setTextOrGone(rv, R.id.wnp_time, "Откройте приложение для синхронизации")
-            setTextOrGone(rv, R.id.wnp_room, "")
-            setTextOrGone(rv, R.id.wnp_teacher, "")
-            setTextOrGone(rv, R.id.wnp_countdown, "")
-            rv.setOnClickPendingIntent(R.id.wnp_root, openAppIntent(context))
-            return rv
-        }
-
-        val groupSuffix = snapshot.group?.let { " · $it" } ?: ""
-        rv.setTextViewText(
-            R.id.wnp_label,
-            if (metrics.isCompactWidth && snapshot.group != null) {
-                "Группа ${snapshot.group}"
-            } else {
-                "Расписание НХТК$groupSuffix"
-            }
+        bindSingleLessonCard(
+            rv = rv,
+            snapshot = WSnapshot.load(context),
+            metrics = metrics,
+            isCurrentWidget = false,
+            rootId = R.id.wnp_root,
+            labelId = R.id.wnp_label,
+            subjectId = R.id.wnp_subject,
+            timeId = R.id.wnp_time,
+            roomId = R.id.wnp_room,
+            teacherId = R.id.wnp_teacher,
+            timerRowId = R.id.wnp_timer_row,
+            countdownId = R.id.wnp_countdown,
+            chronoId = R.id.wnp_chrono,
+            context = context
         )
-
-        val current = snapshot.currentLesson(now)
-        val target = current ?: snapshot.nextLesson(now)
-
-        if (target == null) {
-            rv.setTextViewText(R.id.wnp_subject, "Занятий больше нет")
-            setTextOrGone(rv, R.id.wnp_time, "На сегодня пар не запланировано")
-            setTextOrGone(rv, R.id.wnp_room, "")
-            setTextOrGone(rv, R.id.wnp_teacher, "")
-            setTextOrGone(rv, R.id.wnp_countdown, "")
-        } else {
-            rv.setTextViewText(R.id.wnp_subject, target.subject)
-            val pairPrefix = if (target.pair != null && !metrics.isCompactWidth) {
-                "${target.pair} пара · "
-            } else {
-                ""
-            }
-            val room = target.rooms.joinToString(", ")
-            if (metrics.isCompactHeight && room.isNotEmpty()) {
-                // При малой высоте объединяем время и аудиторию в одну строку.
-                setTextOrGone(rv, R.id.wnp_time, "$pairPrefix${WidgetText.timeRange(target)} · ауд. $room")
-                setTextOrGone(rv, R.id.wnp_room, "")
-            } else {
-                setTextOrGone(rv, R.id.wnp_time, "$pairPrefix${WidgetText.timeRange(target)}")
-                setTextOrGone(rv, R.id.wnp_room, if (room.isNotEmpty()) "Ауд. $room" else "")
-            }
-            val teacher = target.teachers.joinToString(", ")
-            setTextOrGone(rv, R.id.wnp_teacher, teacher, forceHide = metrics.isCompactHeight)
-            setTextOrGone(
-                rv,
-                R.id.wnp_countdown,
-                if (current != null) {
-                    "Идёт сейчас · до ${WidgetText.hhmm(current.endMs)}"
-                } else {
-                    WidgetText.timeUntilText(now, target.startMs)
-                }
-            )
-        }
-        rv.setOnClickPendingIntent(R.id.wnp_root, openAppIntent(context))
         return rv
     }
 
-    /** Виджет «Текущая пара» (или ближайшая следующая). */
+    /** Виджет «Текущая пара» (с таймером до конца пары и таймером перемены). */
     fun buildCurrentLesson(context: Context, metrics: WidgetMetrics): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_current)
         applySingleCardTypography(
@@ -288,71 +289,210 @@ object WidgetViews {
             timeId = R.id.wc_time,
             roomId = R.id.wc_room,
             teacherId = R.id.wc_teacher,
-            countdownId = R.id.wc_countdown
+            countdownId = R.id.wc_countdown,
+            chronoId = R.id.wc_chrono
         )
 
-        val snapshot = WSnapshot.load(context)
+        bindSingleLessonCard(
+            rv = rv,
+            snapshot = WSnapshot.load(context),
+            metrics = metrics,
+            isCurrentWidget = true,
+            rootId = R.id.wc_root,
+            labelId = R.id.wc_label,
+            subjectId = R.id.wc_subject,
+            timeId = R.id.wc_time,
+            roomId = R.id.wc_room,
+            teacherId = R.id.wc_teacher,
+            timerRowId = R.id.wc_timer_row,
+            countdownId = R.id.wc_countdown,
+            chronoId = R.id.wc_chrono,
+            context = context
+        )
+        return rv
+    }
+
+    private fun bindSingleLessonCard(
+        rv: RemoteViews,
+        snapshot: WSnapshot?,
+        metrics: WidgetMetrics,
+        isCurrentWidget: Boolean,
+        rootId: Int,
+        labelId: Int,
+        subjectId: Int,
+        timeId: Int,
+        roomId: Int,
+        teacherId: Int,
+        timerRowId: Int,
+        countdownId: Int,
+        chronoId: Int,
+        context: Context
+    ) {
         val now = System.currentTimeMillis()
+        rv.setOnClickPendingIntent(rootId, openAppIntent(context))
 
         if (snapshot == null) {
-            rv.setTextViewText(R.id.wc_label, "Текущая пара")
-            rv.setTextViewText(R.id.wc_subject, "Нет данных")
-            setTextOrGone(rv, R.id.wc_time, "Откройте приложение")
-            setTextOrGone(rv, R.id.wc_room, "")
-            setTextOrGone(rv, R.id.wc_teacher, "")
-            setTextOrGone(rv, R.id.wc_countdown, "")
-            rv.setOnClickPendingIntent(R.id.wc_root, openAppIntent(context))
-            return rv
+            rv.setTextViewText(labelId, if (isCurrentWidget) "Текущая пара" else "Расписание НХТК")
+            rv.setTextViewText(subjectId, "Нет данных")
+            setTextOrGone(rv, timeId, "Откройте приложение для синхронизации")
+            setTextOrGone(rv, roomId, "")
+            setTextOrGone(rv, teacherId, "")
+            bindCountdownRow(rv, timerRowId, countdownId, chronoId, "", null, now, false)
+            return
         }
 
-        val current = snapshot.currentLesson(now)
-        val target = current ?: snapshot.nextLesson(now)
-        val groupTag = if (!metrics.isCompactWidth && snapshot.group != null) {
+        val groupSuffix = if (!metrics.isCompactWidth && snapshot.group != null) {
             " · ${snapshot.group}"
         } else {
             ""
         }
 
-        if (target == null) {
-            rv.setTextViewText(R.id.wc_label, "Текущая пара$groupTag")
-            rv.setTextViewText(R.id.wc_subject, "Занятий нет")
-            setTextOrGone(rv, R.id.wc_time, "")
-            setTextOrGone(rv, R.id.wc_room, "")
-            setTextOrGone(rv, R.id.wc_teacher, "")
-            setTextOrGone(rv, R.id.wc_countdown, "")
-        } else {
-            rv.setTextViewText(
-                R.id.wc_label,
-                if (current != null) "Текущая пара$groupTag" else "Ближайшая пара$groupTag"
-            )
-            rv.setTextViewText(R.id.wc_subject, target.subject)
-            val pairPrefix = if (target.pair != null && !metrics.isCompactWidth) {
-                "${target.pair} пара · "
-            } else {
-                ""
-            }
-            val room = target.rooms.joinToString(", ")
-            if (metrics.isCompactHeight && room.isNotEmpty()) {
-                setTextOrGone(rv, R.id.wc_time, "$pairPrefix${WidgetText.timeRange(target)} · ауд. $room")
-                setTextOrGone(rv, R.id.wc_room, "")
-            } else {
-                setTextOrGone(rv, R.id.wc_time, "$pairPrefix${WidgetText.timeRange(target)}")
-                setTextOrGone(rv, R.id.wc_room, if (room.isNotEmpty()) "Ауд. $room" else "")
-            }
-            val teacher = target.teachers.joinToString(", ")
-            setTextOrGone(rv, R.id.wc_teacher, teacher, forceHide = metrics.isCompactHeight)
-            setTextOrGone(
-                rv,
-                R.id.wc_countdown,
-                if (current != null) {
-                    "До конца: ${WidgetText.hhmm(current.endMs)}"
+        val status = snapshot.resolveStatus(now)
+        val showChrono = !metrics.isCompactWidth
+
+        when (status.phase) {
+            WDayPhase.IN_LESSON -> {
+                val lesson = status.currentLesson!!
+                rv.setTextViewText(labelId, "Идёт пара$groupSuffix")
+                rv.setTextViewText(subjectId, lesson.subject)
+                bindLessonDetails(rv, lesson, metrics, timeId, roomId, teacherId)
+
+                val leftHm = WidgetText.durationHm(lesson.endMs - now)
+                val timerText = if (metrics.isCompactWidth) {
+                    "До конца: $leftHm"
                 } else {
-                    WidgetText.timeUntilText(now, target.startMs)
+                    "Конец пары через $leftHm"
                 }
-            )
+                bindCountdownRow(
+                    rv = rv,
+                    timerRowId = timerRowId,
+                    countdownId = countdownId,
+                    chronoId = chronoId,
+                    label = timerText,
+                    targetEpochMs = lesson.endMs,
+                    nowMs = now,
+                    showLiveChrono = showChrono
+                )
+            }
+
+            WDayPhase.ON_BREAK -> {
+                val prev = status.previousTodayLesson!!
+                val next = status.nextLesson!!
+                val breakRange = "${WidgetText.hhmm(prev.endMs)}–${WidgetText.hhmm(next.startMs)}"
+                rv.setTextViewText(
+                    labelId,
+                    if (metrics.isCompactWidth) "Сейчас перемена" else "Перемена ($breakRange)$groupSuffix"
+                )
+                rv.setTextViewText(subjectId, "Далее: ${next.subject}")
+                bindLessonDetails(rv, next, metrics, timeId, roomId, teacherId)
+
+                val leftHm = WidgetText.durationHm(next.startMs - now)
+                val timerText = if (metrics.isCompactWidth) {
+                    "Перемена: $leftHm"
+                } else {
+                    "Перемена закончится через $leftHm"
+                }
+                bindCountdownRow(
+                    rv = rv,
+                    timerRowId = timerRowId,
+                    countdownId = countdownId,
+                    chronoId = chronoId,
+                    label = timerText,
+                    targetEpochMs = next.startMs,
+                    nowMs = now,
+                    showLiveChrono = showChrono
+                )
+            }
+
+            WDayPhase.BEFORE_TODAY_LESSONS -> {
+                val next = status.nextLesson!!
+                rv.setTextViewText(
+                    labelId,
+                    if (isCurrentWidget) "Ближайшая пара$groupSuffix" else "Следующая пара$groupSuffix"
+                )
+                rv.setTextViewText(subjectId, next.subject)
+                bindLessonDetails(rv, next, metrics, timeId, roomId, teacherId)
+
+                val leftHm = WidgetText.durationHm(next.startMs - now)
+                val timerText = if (metrics.isCompactWidth) {
+                    "Через $leftHm"
+                } else {
+                    "Начнётся через $leftHm"
+                }
+                bindCountdownRow(
+                    rv = rv,
+                    timerRowId = timerRowId,
+                    countdownId = countdownId,
+                    chronoId = chronoId,
+                    label = timerText,
+                    targetEpochMs = next.startMs,
+                    nowMs = now,
+                    showLiveChrono = showChrono
+                )
+            }
+
+            WDayPhase.FUTURE_DAY_LESSON -> {
+                val next = status.nextLesson!!
+                val dayFmt = SimpleDateFormat(
+                    if (metrics.isCompactWidth) "d MMM" else "EEE, d MMM",
+                    Locale("ru")
+                ).apply { timeZone = WidgetText.collegeTz }
+                val dateLabel = dayFmt.format(Date(next.startMs))
+
+                rv.setTextViewText(labelId, "Следующая · $dateLabel$groupSuffix")
+                rv.setTextViewText(subjectId, next.subject)
+                bindLessonDetails(rv, next, metrics, timeId, roomId, teacherId)
+
+                val leftHm = WidgetText.durationHm(next.startMs - now)
+                bindCountdownRow(
+                    rv = rv,
+                    timerRowId = timerRowId,
+                    countdownId = countdownId,
+                    chronoId = chronoId,
+                    label = "Через $leftHm",
+                    targetEpochMs = next.startMs,
+                    nowMs = now,
+                    showLiveChrono = false
+                )
+            }
+
+            WDayPhase.NONE -> {
+                rv.setTextViewText(
+                    labelId,
+                    if (isCurrentWidget) "Текущая пара$groupSuffix" else "Расписание НХТК$groupSuffix"
+                )
+                rv.setTextViewText(subjectId, "Занятий больше нет")
+                setTextOrGone(rv, timeId, "На сегодня пар не запланировано")
+                setTextOrGone(rv, roomId, "")
+                setTextOrGone(rv, teacherId, "")
+                bindCountdownRow(rv, timerRowId, countdownId, chronoId, "", null, now, false)
+            }
         }
-        rv.setOnClickPendingIntent(R.id.wc_root, openAppIntent(context))
-        return rv
+    }
+
+    private fun bindLessonDetails(
+        rv: RemoteViews,
+        lesson: WLesson,
+        metrics: WidgetMetrics,
+        timeId: Int,
+        roomId: Int,
+        teacherId: Int
+    ) {
+        val pairPrefix = if (lesson.pair != null && !metrics.isCompactWidth) {
+            "${lesson.pair} пара · "
+        } else {
+            ""
+        }
+        val room = lesson.rooms.joinToString(", ")
+        if (metrics.isCompactHeight && room.isNotEmpty()) {
+            setTextOrGone(rv, timeId, "$pairPrefix${WidgetText.timeRange(lesson)} · ауд. $room")
+            setTextOrGone(rv, roomId, "")
+        } else {
+            setTextOrGone(rv, timeId, "$pairPrefix${WidgetText.timeRange(lesson)}")
+            setTextOrGone(rv, roomId, if (room.isNotEmpty()) "Ауд. $room" else "")
+        }
+        val teacher = lesson.teachers.joinToString(", ")
+        setTextOrGone(rv, teacherId, teacher, forceHide = metrics.isCompactHeight)
     }
 
     /** Адаптация размеров заголовка и отступов контейнера спискового виджета. */
@@ -371,10 +511,10 @@ object WidgetViews {
             else -> 13
         }
         val headerSp = when {
-            metrics.isCompactWidth -> 14.5f
-            metrics.isExtraWide -> 19f
-            metrics.isWideWidth -> 17.5f
-            else -> 16f
+            metrics.isCompactWidth -> 14f
+            metrics.isExtraWide -> 18.5f
+            metrics.isWideWidth -> 17f
+            else -> 15.5f
         }
         val emptySp = when {
             metrics.isCompactWidth -> 14f
@@ -387,23 +527,40 @@ object WidgetViews {
         rv.setTextViewTextSize(emptyId, TypedValue.COMPLEX_UNIT_SP, emptySp)
     }
 
-    /** Заголовок для списковых виджетов с учётом ширины. */
+    /** Заголовок для списковых виджетов с отображением активного таймера пары/перемены. */
     fun headerTitle(
         mode: String,
         snapshot: WSnapshot?,
         compact: Boolean = false
     ): String {
-        val groupSuffix = if (!compact && snapshot?.group != null) " · ${snapshot.group}" else ""
+        val now = System.currentTimeMillis()
+        val status = snapshot?.resolveStatus(now)
+        val timerSuffix = when (status?.phase) {
+            WDayPhase.IN_LESSON -> {
+                val left = WidgetText.durationHm(status.currentLesson!!.endMs - now)
+                " · конец через $left"
+            }
+            WDayPhase.ON_BREAK -> {
+                val left = WidgetText.durationHm(status.nextLesson!!.startMs - now)
+                " · перемена $left"
+            }
+            else -> if (!compact && snapshot?.group != null) " · ${snapshot.group}" else ""
+        }
+
         return when (mode) {
             ListModes.TODAY -> {
-                val pattern = if (compact) "EEE, d MMM" else "EEEE, d MMMM"
+                val pattern = if (compact || status?.phase == WDayPhase.IN_LESSON || status?.phase == WDayPhase.ON_BREAK) {
+                    "EEE, d MMM"
+                } else {
+                    "EEEE, d MMMM"
+                }
                 val fmt = SimpleDateFormat(pattern, Locale("ru")).apply {
                     timeZone = WidgetText.collegeTz
                 }
-                val dateText = fmt.format(Date()).replaceFirstChar { it.uppercase(Locale("ru")) }
-                "$dateText$groupSuffix"
+                val dateText = fmt.format(Date(now)).replaceFirstChar { it.uppercase(Locale("ru")) }
+                "$dateText$timerSuffix"
             }
-            else -> if (compact) "Ближайшие" else "Ближайшие занятия$groupSuffix"
+            else -> if (compact) "Ближайшие$timerSuffix" else "Ближайшие занятия$timerSuffix"
         }
     }
 }

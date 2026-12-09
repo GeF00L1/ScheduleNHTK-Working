@@ -160,13 +160,14 @@ class LessonCard extends StatelessWidget {
 
     switch (state) {
       case LessonState.current:
+        final left = hoursMinutesLeft(nowMs, lesson.endMs, liveSeconds: true);
         return Row(
           children: [
             const Icon(Icons.circle, size: 10, color: AppThemeColors.green),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                'Идёт сейчас · до ${_endTimeText()}',
+                'Идёт сейчас · закончится через $left (в ${_endTimeText()})',
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: AppThemeColors.green,
                   fontWeight: FontWeight.w600,
@@ -177,6 +178,8 @@ class LessonCard extends StatelessWidget {
         );
       case LessonState.upcoming:
         if (isNext) {
+          final left =
+              hoursMinutesLeft(nowMs, lesson.startMs, liveSeconds: true);
           return Row(
             children: [
               const Icon(Icons.schedule_rounded,
@@ -184,7 +187,7 @@ class LessonCard extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  'Следующая · ${timeUntilText(nowMs, lesson.startMs)}',
+                  'Следующая · начнётся через $left',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,

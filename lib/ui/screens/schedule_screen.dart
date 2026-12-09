@@ -4,14 +4,13 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/countdown.dart';
 import '../../core/errors.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../providers.dart';
 import '../../schedule/models.dart';
 import '../responsive.dart';
-import '../widgets/lesson_card.dart';
+import '../widgets/break_indicator.dart';
 import '../widgets/lesson_details.dart';
 
 /// Ключ выбранного дня (yyyy-MM-dd).
@@ -205,23 +204,19 @@ class _DayViewState extends ConsumerState<_DayView> {
           );
         }
         final next = _nextLesson(lessons, nowMs);
+        final dayItems = buildDayLessonWidgetsWithBreaks(
+          lessons: lessons,
+          nowMs: nowMs,
+          highlightNextStartMs: next?.startMs,
+          onTapLesson: (l) => showLessonDetails(context, l),
+        );
         return RefreshIndicator(
           onRefresh: () =>
               ref.read(syncStatusProvider.notifier).runSync(force: true),
-          child: ListView.builder(
+          child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
-            itemCount: lessons.length,
-            itemBuilder: (context, i) {
-              final l = lessons[i];
-              return LessonCard(
-                lesson: l,
-                nowMs: nowMs,
-                isNext: next?.startMs == l.startMs &&
-                    lessonState(nowMs, l) == LessonState.upcoming,
-                onTap: () => showLessonDetails(context, l),
-              );
-            },
+            children: dayItems,
           ),
         );
       },
@@ -461,11 +456,11 @@ class _WeekViewState extends ConsumerState<_WeekView> {
                     ),
                   ),
                   if (dayLessons.isNotEmpty)
-                    ...dayLessons.map((l) => LessonCard(
-                          lesson: l,
-                          nowMs: nowMs,
-                          onTap: () => showLessonDetails(context, l),
-                        )),
+                    ...buildDayLessonWidgetsWithBreaks(
+                      lessons: dayLessons,
+                      nowMs: nowMs,
+                      onTapLesson: (l) => showLessonDetails(context, l),
+                    ),
                 ],
               );
             },

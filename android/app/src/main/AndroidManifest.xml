@@ -100,12 +100,25 @@
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
-        <!-- Перезапуск обновления виджетов после перезагрузки -->
+        <!-- Приёмник поминутного обновления таймера пары/перемены на виджетах -->
+        <receiver
+            android:name=".widget.WidgetAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ru.nhtk.nhtk_schedule.WIDGET_TICK" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Перезапуск обновления виджетов после перезагрузки, обновления APK и смены времени -->
         <receiver
             android:name=".widget.BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
             </intent-filter>
         </receiver>
 
