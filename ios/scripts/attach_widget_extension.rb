@@ -110,5 +110,24 @@ end
 build_file = embed_phase.add_file_reference(ext_target.product_reference, true)
 build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 
+# Размещаем 'Embed App Extensions' сразу после 'Resources' (до '[CP] Embed Pods Frameworks'
+# и 'Thin Binary'), а 'Thin Binary' оставляем последним шагом — это устраняет цикл
+# сборки Xcode 15/16+ (ExtractAppIntentsMetadata ↔ Thin Binary).
+phases = runner_target.build_phases
+phases.delete(embed_phase)
+res_idx = phases.index(runner_target.resources_build_phase)
+if res_idx
+  phases.insert(res_idx + 1, embed_phase)
+else
+  phases.push(embed_phase)
+end
+
+thin_phase = phases.find { |p| p.respond_to?(:name) && p.name == 'Thin Binary' }
+if thin_phase
+  phases.delete(thin_phase)
+  phases.push(thin_phase)
+end
+
+puts "Runner build phases order: #{phases.map(&:display_name).join(' -> ')}"
 project.save
 puts "Attached #{ext_name} (#{marketing_version}+#{build_number}) to Runner.xcodeproj"
