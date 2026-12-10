@@ -12,8 +12,7 @@
 репозиторий [`ScheduleNHTK-Working-PWA`](https://github.com/GeF00L1/ScheduleNHTK-Working-PWA).
 
 **Домен: [https://schedulenhtk.pages.dev](https://schedulenhtk.pages.dev)** — размещён на
-**Cloudflare Pages**, автодеплой из ветки `main`, прокси расписания работает через
-Pages Function `functions/api/schedule.js` (путь `/api/schedule`).
+**Cloudflare Pages**, автодеплой из ветки `main` чтобы зайти на сайт используйте VPN. 
 
 ### Зачем нужен веб-сайт
 
