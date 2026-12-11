@@ -9,6 +9,7 @@ import '../core/tz.dart';
 import '../providers.dart';
 import '../storage/settings.dart';
 import '../update/update_controller.dart';
+import '../notifications/announcement_overlay.dart';
 import 'lucide_icons.dart';
 import 'responsive.dart';
 import 'screens/group_pick_screen.dart';
@@ -41,6 +42,13 @@ class NhtkScheduleApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: const RootGate(),
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          child ?? const SizedBox.shrink(),
+          const AnnouncementOverlay(),
+        ],
+      ),
     );
   }
 }
