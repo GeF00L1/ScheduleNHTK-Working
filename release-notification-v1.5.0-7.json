@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "announcements": [
+    {
+      "id": "release-v1.5.0-7",
+      "title": "Вышел стабильный релиз v1.5.0+7",
+      "body": "Доступна версия приложения 1.5.0+7. Подробности и файлы для скачивания — на странице GitHub Releases: https://github.com/GeF00L1/ScheduleNHTK-Working/releases/tag/v1.5.0%2B7",
+      "startsAt": "2026-12-11T00:00:00Z",
+      "expiresAt": "2027-01-11T00:00:00Z"
+    }
+  ]
+}

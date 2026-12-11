@@ -190,6 +190,120 @@ class ScheduleParser {
     return lessons;
   }
 
+  /// Список преподавателей из страницы сайта `/преподаватели.html`.
+  static List<TeacherRef> parseTeacherList(String html) {
+    final doc = html_parser.parse(html);
+    final byPath = <String, TeacherRef>{};
+    for (final anchor in doc.querySelectorAll('a[href]')) {
+      final name = cleanText(anchor.text);
+      final href = anchor.attributes['href'] ?? '';
+      if (name.isEmpty || !RegExp(r'\.html(?:#.*)?$', caseSensitive: false).hasMatch(href)) {
+        continue;
+      }
+      final link = _absolutize(href);
+      if (link == null) continue;
+      final uri = Uri.tryParse(link);
+      if (uri == null || uri.host != Uri.parse(AppConstants.scheduleBaseUrl).host) continue;
+      byPath[uri.path] = TeacherRef(name: name, link: uri.toString());
+    }
+    final result = byPath.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return result;
+  }
+
+  /// Разбирает преподавательскую таблицу по названиям колонок, не полагаясь на их порядок.
+  static List<Lesson> parseTeacherPage(String html) {
+    final doc = html_parser.parse(html);
+    final table = doc.querySelector('table.расписание');
+    if (table == null) return const [];
+    Element? header;
+    for (final row in table.querySelectorAll('tr')) {
+      if (row.className.contains('заголовки')) {
+        header = row;
+        break;
+      }
+    }
+    if (header == null) return const [];
+    final labels = header.querySelectorAll('th, td')
+        .map((cell) => cleanText(cell.text).toLowerCase())
+        .toList();
+    int column(RegExp pattern) => labels.indexWhere(pattern.hasMatch);
+    final pairColumn = column(RegExp(r'пара'));
+    final timeColumn = column(RegExp(r'время'));
+    final groupColumn = column(RegExp(r'групп'));
+    final subjectColumn = column(RegExp(r'предмет'));
+    final roomColumn = column(RegExp(r'ауд'));
+    final columns = [pairColumn, timeColumn, groupColumn, subjectColumn, roomColumn];
+    if (columns.any((index) => index < 0)) return const [];
+
+    final lessons = <Lesson>[];
+    for (final row in table.querySelectorAll('tr.занятие')) {
+      final cells = row.querySelectorAll('td');
+      if (columns.any((index) => index >= cells.length)) continue;
+      final dataTime = row.attributes['data-время'] ?? '';
+      final numbers = RegExp(r'-?\d+')
+          .allMatches(dataTime)
+          .map((match) => int.tryParse(match.group(0)!))
+          .whereType<int>()
+          .toList();
+      if (numbers.length < 2) continue;
+
+      final pairCell = cells[pairColumn];
+      final pairDiv = pairCell.querySelector('div.пара');
+      final pairOwnText = pairDiv?.nodes
+              .where((node) => node.nodeType == Node.TEXT_NODE)
+              .map((node) => node.text ?? '')
+              .join() ??
+          cleanText(pairCell.text);
+      final pairMatch = RegExp(r'\d+').firstMatch(pairOwnText) ??
+          (pairDiv == null ? null : RegExp(r'\d+').firstMatch(cleanText(pairDiv.text)));
+      final pairNo = pairMatch == null ? null : int.tryParse(pairMatch.group(0)!);
+
+      final timeCell = cells[timeColumn];
+      final timeText = cleanText(timeCell.querySelector('span.время-пары')?.text ?? timeCell.text);
+      final groupName = cleanText(cells[groupColumn].text);
+      final subjectCell = cells[subjectColumn];
+      final subjectAnchor = subjectCell.querySelector('a.мудл') ?? subjectCell.querySelector('a');
+      final markers = <String>[];
+      for (final span in subjectCell.querySelectorAll('span.без-переносов')) {
+        final marker = cleanText(span.text);
+        if (_isMarker(marker)) markers.add(marker);
+      }
+      var subject = cleanText(subjectAnchor?.text ?? subjectCell.text);
+      for (final marker in markers) {
+        subject = subject.replaceFirst(marker, ' ');
+      }
+      subject = cleanText(subject);
+      final rooms = _extractRefs<RoomRef>(
+        cells[roomColumn],
+        (name, link) => RoomRef(name: name, link: link),
+      );
+
+      lessons.add(Lesson(
+        startMs: numbers[0],
+        endMs: numbers[1],
+        pairNo: pairNo,
+        timeText: timeText.isEmpty ? null : timeText,
+        subject: subject,
+        subjectLink: subjectAnchor?.attributes['href'],
+        groupName: groupName,
+        markers: List.unmodifiable(markers),
+        rooms: List.unmodifiable(rooms),
+        rowHash: _hashRow(
+          startMs: numbers[0],
+          endMs: numbers[1],
+          pairNo: pairNo,
+          timeText: timeText,
+          subject: subject,
+          markers: markers,
+          teachers: '',
+          rooms: rooms.map((room) => room.name).join(','),
+        ),
+      ));
+    }
+    return lessons;
+  }
+
   /// Список групп со страницы `группы.html`.
   static List<String> parseGroupList(String html) {
     final doc = html_parser.parse(html);

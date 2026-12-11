@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/network/schedule_client.dart';
 import 'core/tz.dart';
 import 'notifications/notification_service.dart';
+import 'notifications/announcement_service.dart';
 import 'schedule/models.dart';
 import 'schedule/schedule_parser.dart';
 import 'storage/db.dart';
@@ -72,6 +73,10 @@ class GroupController extends AsyncNotifier<String?> {
 
 final notificationServiceProvider =
     Provider<NotificationService>((ref) => NotificationService.instance);
+
+final announcementServiceProvider = Provider<AnnouncementService>(
+  (ref) => AnnouncementService(ref.watch(dbProvider)),
+);
 
 final syncServiceProvider = Provider<SyncService>((ref) => SyncService(
       db: ref.watch(dbProvider),
