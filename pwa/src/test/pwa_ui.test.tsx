@@ -68,7 +68,11 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
   it('проходит путь: выбор группы → Главная → Расписание → Как установить (Android/iPhone/ПК) → Настройки (смена темы)', async () => {
     const { unmount } = render(<NhtkSchedulePwaApp />);
 
-    // 1. Экран выбора группы при первом запуске
+    // 1. Сначала выбирается роль, затем сохраняется прежний сценарий студента.
+    await waitFor(() => {
+      expect(screen.getByText('Выберите роль')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Студент' }));
     await waitFor(() => {
       expect(screen.getByText('Выбор группы')).toBeInTheDocument();
     });
@@ -159,6 +163,7 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
 
   it('сохраняет выбранную группу и расписание после перезагрузки страницы и при офлайн-режиме', async () => {
     await appDb.saveProfile({ groupCode: '18.12.131' });
+    await appDb.setSyncValue('schedule-role:v1', 'student');
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
 
     const { unmount } = render(<NhtkSchedulePwaApp />);

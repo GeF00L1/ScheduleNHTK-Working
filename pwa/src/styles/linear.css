@@ -98,6 +98,20 @@ body,
   user-select: none;
 }
 
+.teacher-choice {
+  display: block;
+  width: calc(100% - 2 * var(--margin-h, 16px));
+  margin: 4px var(--margin-h, 16px);
+  padding: 12px 14px;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.teacher-choice:hover { border-color: var(--accent-border); background: var(--elevated); }
+
 /* Разрешаем выделение текста предметов, преподавателей и инструкций */
 p,
 span,

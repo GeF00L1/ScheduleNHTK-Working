@@ -33,6 +33,8 @@ import {
 import { SyncService, type SyncOutcome } from '../storage/syncService';
 
 export type NavTab = 'home' | 'schedule' | 'install' | 'settings';
+export type ScheduleRole = 'student' | 'teacher';
+const ROLE_SYNC_KEY = 'schedule-role:v1';
 
 export interface LastSyncInfo {
   ms: number | null;
@@ -48,6 +50,8 @@ export interface AppContextValue {
 
   group: string | null;
   setGroup: (code: string) => Promise<void>;
+  role: ScheduleRole | null;
+  setRole: (role: ScheduleRole | null) => Promise<void>;
 
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
@@ -111,6 +115,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [booting, setBooting] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);
   const [group, setGroupState] = useState<string | null>(null);
+  const [role, setRoleState] = useState<ScheduleRole | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>(resolveInitialTab);
   const [groupPickerModalOpen, setGroupPickerModalOpen] = useState(false);
   const [changesModalOpen, setChangesModalOpen] = useState(false);
@@ -250,11 +255,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       const profile = await appDb.profile();
       const savedGroup = normalizeGroup(profile?.groupCode);
+      const savedRole = await appDb.getSyncValue(ROLE_SYNC_KEY);
+      const roleValue: ScheduleRole | null = savedRole === 'student' || savedRole === 'teacher' ? savedRole : null;
       setGroupState(savedGroup);
+      setRoleState(roleValue);
       await reloadMetaFromDb();
       setBooting(false);
 
-      if (savedGroup) {
+      if (savedGroup && roleValue === 'student') {
         void runSync({ silent: true });
       }
     } catch {
@@ -301,7 +309,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return;
     const onOnline = () => {
       setOnline(true);
-      if (group) void runSync({ silent: true });
+      if (group && role === 'student') void runSync({ silent: true });
     };
     const onOffline = () => setOnline(false);
     const onVisChange = () => {
@@ -319,31 +327,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisChange);
     };
-  }, [group, reloadMetaFromDb, runSync]);
+  }, [group, role, reloadMetaFromDb, runSync]);
 
   // Периодическое фоновое обновление согласно настройке SyncInterval
   useEffect(() => {
     const mins = syncIntervalMinutes(settings.syncInterval);
-    if (!mins || !group) return;
+    if (!mins || !group || role !== 'student') return;
     const timer = setInterval(() => {
       if (typeof navigator === 'undefined' || navigator.onLine) {
         void runSync({ silent: true });
       }
     }, mins * 60_000);
     return () => clearInterval(timer);
-  }, [group, runSync, settings.syncInterval]);
+  }, [group, role, runSync, settings.syncInterval]);
 
   const setGroup = useCallback(
     async (code: string) => {
       const cleaned = normalizeGroup(code);
       if (!cleaned) return;
       await appDb.saveProfile({ groupCode: cleaned });
+      await appDb.setSyncValue(ROLE_SYNC_KEY, 'student');
+      setRoleState('student');
       setGroupState(cleaned);
       setDbRevision((r) => r + 1);
       void runSync({ force: true, silent: true });
     },
     [runSync],
   );
+
+  const setRole = useCallback(async (nextRole: ScheduleRole | null) => {
+    await appDb.setSyncValue(ROLE_SYNC_KEY, nextRole ?? '');
+    setRoleState(nextRole);
+    if (nextRole === 'student' && group) void runSync({ silent: true });
+  }, [group, runSync]);
 
   const setThemeOption = useCallback((themeOption: ThemeOption) => {
     setSettings((prev) => {
@@ -377,6 +393,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     retryBoot: () => void boot(),
     group,
     setGroup,
+    role,
+    setRole,
     activeTab,
     setActiveTab,
     groupPickerModalOpen,

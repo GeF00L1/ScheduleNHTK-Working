@@ -25,6 +25,7 @@ class Lesson {
     this.timeText,
     required this.subject,
     this.subjectLink,
+    this.groupName,
     this.markers = const [],
     this.teachers = const [],
     this.rooms = const [],
@@ -41,6 +42,9 @@ class Lesson {
   final String? timeText;
   final String subject;
   final String? subjectLink;
+
+  /// Учебная группа из преподавательского расписания (не хранится в таблице занятий студентов).
+  final String? groupName;
 
   /// Пометки: подгруппы «1 п/г», «2 п/г», «к/п» и т. п.
   final List<String> markers;

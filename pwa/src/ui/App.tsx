@@ -22,6 +22,8 @@ import {
   type NavTab,
 } from '../state/AppContext';
 import { LinearBadge, LinearSurface } from './components/LinearUi';
+import { AnnouncementBanner } from './components/AnnouncementBanner';
+import { ReleaseNoticeBanner } from './components/ReleaseNoticeBanner';
 import { useScreenTransition } from './motion';
 import { ChangesModal } from './screens/ChangesModal';
 import { GroupPickScreen } from './screens/GroupPickScreen';
@@ -29,6 +31,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { InstallTutorialScreen } from './screens/InstallTutorialScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { RoleSelectionScreen, TeacherFlow } from './screens/TeacherScreens';
 
 const NAV_ITEMS: readonly {
   id: NavTab;
@@ -76,6 +79,8 @@ function RootGate() {
     bootError,
     retryBoot,
     group,
+    role,
+    setRole,
     groupPickerModalOpen,
     closeGroupPickerModal,
     changesModalOpen,
@@ -164,6 +169,26 @@ function RootGate() {
     );
   }
 
+  if (role === null) {
+    return (
+      <>
+        <RoleSelectionScreen onSelect={(nextRole) => void setRole(nextRole)} />
+        <AnnouncementBanner />
+        <ReleaseNoticeBanner />
+      </>
+    );
+  }
+
+  if (role === 'teacher') {
+    return (
+      <>
+        <TeacherFlow onChangeRole={() => void setRole(null)} />
+        <AnnouncementBanner />
+        <ReleaseNoticeBanner />
+      </>
+    );
+  }
+
   return (
     <>
       {!group ? <GroupPickScreen /> : <MainShell />}
@@ -173,6 +198,8 @@ function RootGate() {
       )}
 
       <ChangesModal open={changesModalOpen} onClose={closeChangesModal} />
+      <AnnouncementBanner />
+      <ReleaseNoticeBanner />
 
       {toastMessage && (
         <div className="linear-toast" role="status" aria-live="polite">

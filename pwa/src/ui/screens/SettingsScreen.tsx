@@ -53,6 +53,8 @@ import { useStaggerList } from '../motion';
 export function SettingsScreen() {
   const {
     group,
+    role,
+    setRole,
     settings,
     setThemeOption,
     setSyncInterval,
@@ -164,6 +166,15 @@ export function SettingsScreen() {
 
       <div className="screen-scroll" ref={scrollRef}>
         <div className="responsive-body">
+          <SectionTitle title="Роль" />
+          <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
+            <SettingsRow
+              icon={<Users size={15.5} />}
+              title={role === 'teacher' ? 'Преподаватель' : 'Студент'}
+              subtitle="Можно переключиться между расписанием группы и преподавателя"
+              trailing={<button type="button" className="btn-outlined" onClick={() => void setRole(null)}>Сменить</button>}
+            />
+          </LinearSurface>
           <SectionTitle title="Учебная группа" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
             <SettingsRow
