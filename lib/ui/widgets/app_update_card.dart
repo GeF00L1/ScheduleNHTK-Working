@@ -161,14 +161,14 @@ class AppUpdateCard extends ConsumerWidget {
         child: CircularProgressIndicator(strokeWidth: 1.8),
       );
     }
+    if (state.phase == UpdatePhase.error) {
+      return Icon(LucideIcons.circleAlert, color: p.statusDanger, size: 18);
+    }
     if (state.hasUpdate) {
       return Icon(LucideIcons.sparkles, color: p.accent, size: 18);
     }
     if (state.phase == UpdatePhase.upToDate) {
       return Icon(LucideIcons.packageCheck, color: p.statusLive, size: 18);
-    }
-    if (state.phase == UpdatePhase.error) {
-      return Icon(LucideIcons.circleAlert, color: p.statusDanger, size: 18);
     }
     return Icon(LucideIcons.package, color: p.textSecondary, size: 18);
   }

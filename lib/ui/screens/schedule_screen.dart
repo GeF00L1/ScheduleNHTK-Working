@@ -4,7 +4,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'group_pick_screen.dart';
+
 import '../../core/errors.dart';
+import '../../core/countdown.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../providers.dart';
@@ -42,7 +45,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final width = layout.width;
 
     final selectedDayKey = ref.watch(selectedDayKeyProvider);
-    final selectedWeekKey = ref.watch(selectedWeekKeyProvider);
+    final selectedWeekKey = _weekMode
+        ? ref.watch(selectedWeekKeyProvider)
+        : weekStartKeyOf(collegeMidnightMsOfDayKey(selectedDayKey));
 
     final day = collegeTime(collegeMidnightMsOfDayKey(selectedDayKey));
     final dayLabel =
@@ -55,7 +60,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
     final isToday = selectedDayKey == dayKeyOf(nowInCollegeTzMs());
     final isThisWeek = selectedWeekKey == weekStartKeyOf(nowInCollegeTzMs());
-    final iconOnlySegments = width < 330;
+    final iconOnlySegments = width < 390;
 
     return Scaffold(
       appBar: AppBar(
@@ -95,7 +100,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   LinearSegmentedControl<bool>(
                     iconOnly: iconOnlySegments,
                     selected: _weekMode,
-                    onChanged: (v) => setState(() => _weekMode = v),
+                    onChanged: (v) {
+                      if (v) ref.read(selectedWeekKeyProvider.notifier).state = selectedWeekKey;
+                      setState(() => _weekMode = v);
+                    },
                     segments: const [
                       LinearSegment<bool>(
                         value: false,
@@ -119,7 +127,68 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       ),
       body: Column(
         children: [
-          // Компактная панель переключения дат
+          ResponsiveBody(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: layout.horizontalMargin),
+              child: LinearSurface(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(children: [
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('МОЯ ГРУППА', style: theme.textTheme.labelSmall),
+                      Text(ref.watch(selectedGroupProvider).value ?? 'Не выбрана',
+                          style: theme.textTheme.titleLarge),
+                    ],
+                  )),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push<String>(
+                      MaterialPageRoute(builder: (_) => const GroupPickScreen(fromSettings: true)),
+                    ),
+                    child: const Text('Сменить'),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          if (!_weekMode)
+            ResponsiveBody(child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: layout.horizontalMargin, vertical: 12),
+              child: Row(children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(child: Builder(builder: (context) {
+                    final date = monday.add(Duration(days: i));
+                    final key = dayKeyOf(date.millisecondsSinceEpoch);
+                    final selected = key == selectedDayKey;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Semantics(
+                        selected: selected,
+                        child: Material(
+                          color: selected ? p.accent : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => ref.read(selectedDayKeyProvider.notifier).state = key,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Column(children: [
+                                Text(const ['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'][i],
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: selected ? p.background : p.textSecondary)),
+                                const SizedBox(height: 4),
+                                Text('${date.day}', style: theme.textTheme.titleMedium?.copyWith(
+                                  color: selected ? p.background : p.textPrimary)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  })),
+              ]),
+            )),
+          // Date shifting and archive navigation are retained.
           Container(
             decoration: BoxDecoration(
               color: p.background,
@@ -235,6 +304,14 @@ class _DayViewState extends ConsumerState<_DayView> {
       ),
       data: (lessons) {
         if (lessons.isEmpty) {
+          final online = ref.watch(connectivityProvider).value ?? true;
+          if (!online) {
+            return const Center(child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('Нет сети. Для этого дня нет сохранённых занятий. Подключитесь к интернету и обновите расписание.',
+                  textAlign: TextAlign.center),
+            ));
+          }
           return _EmptyDayView(
             dayKey: widget.dayKey,
             nowMs: nowMs,
@@ -244,6 +321,11 @@ class _DayViewState extends ConsumerState<_DayView> {
           );
         }
         final next = _nextLesson(lessons, nowMs);
+        final timer = resolveDayTimerStatus(lessons, nowMs);
+        final target = timer.currentLesson?.endMs ?? timer.nextLesson?.startMs;
+        final showTimer = widget.dayKey == dayKeyOf(nowMs) && target != null;
+        final online = ref.watch(connectivityProvider).value ?? true;
+        final margin = ScreenLayout.of(context).horizontalMargin;
         final dayItems = buildDayLessonWidgetsWithBreaks(
           lessons: lessons,
           nowMs: nowMs,
@@ -256,7 +338,27 @@ class _DayViewState extends ConsumerState<_DayView> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
-            children: dayItems,
+            children: [
+              if (!online)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(margin, 0, margin, 12),
+                  child: const Text('Нет сети · показано сохранённое расписание'),
+                ),
+              ...dayItems,
+              if (showTimer)
+                LinearSurface(
+                  margin: EdgeInsets.fromLTRB(margin, 16, margin, 0),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(timer.currentLesson != null ? 'До конца пары' : 'До следующей пары',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 6),
+                    Text(countdownText(nowMs, target),
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            color: LinearPalette.of(context).accent)),
+                  ]),
+                ),
+            ],
           ),
         );
       },

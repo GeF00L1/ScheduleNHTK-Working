@@ -66,7 +66,21 @@ jobs:
           fi
           exit $CODE
 
+      - name: Test signing configuration script
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      # Do not publish APKs signed by a different, ephemeral runner debug key.
+      - name: Configure stable Android signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 scripts/configure_android_signing.py
+
       - name: Build release APK
+        env:
+          NHTK_REQUIRE_RELEASE_SIGNING: "true"
         shell: bash
         run: |
           set +e

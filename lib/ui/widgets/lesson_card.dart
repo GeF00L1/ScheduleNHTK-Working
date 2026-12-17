@@ -43,8 +43,8 @@ class LessonCard extends StatelessWidget {
     Color? borderColor;
     Color? stripeColor;
     if (state == LessonState.current) {
-      borderColor = p.statusLive.withValues(alpha: 0.45);
-      stripeColor = p.statusLive;
+      borderColor = p.accent.withValues(alpha: 0.45);
+      stripeColor = p.accent;
     } else if (state == LessonState.upcoming && isNext) {
       borderColor = p.accent.withValues(alpha: 0.5);
       stripeColor = p.accent;
@@ -56,9 +56,9 @@ class LessonCard extends StatelessWidget {
     return LinearSurface(
       margin: EdgeInsets.symmetric(
         horizontal: layout.horizontalMargin,
-        vertical: 3,
+        vertical: 6,
       ),
-      padding: EdgeInsets.symmetric(horizontal: padH, vertical: 10),
+      padding: EdgeInsets.symmetric(horizontal: padH, vertical: 16),
       borderColor: borderColor,
       leftStripeColor: stripeColor,
       onTap: onTap,
@@ -78,14 +78,14 @@ class LessonCard extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
                     decoration: BoxDecoration(
                       color: state == LessonState.current
-                          ? p.statusLive.withValues(alpha: 0.14)
+                          ? p.accent.withValues(alpha: 0.14)
                           : (isNext && state == LessonState.upcoming
                               ? p.accentSubtle
                               : p.elevatedSurface),
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(
                         color: state == LessonState.current
-                            ? p.statusLive.withValues(alpha: 0.35)
+                            ? p.accent.withValues(alpha: 0.35)
                             : p.borderSubtle,
                         width: 1,
                       ),
@@ -96,7 +96,7 @@ class LessonCard extends StatelessWidget {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: state == LessonState.current
-                            ? p.statusLive
+                            ? p.accent
                             : (isNext && state == LessonState.upcoming
                                 ? p.accent
                                 : p.textSecondary),
@@ -132,8 +132,8 @@ class LessonCard extends StatelessWidget {
                   Text(
                     lesson.subject,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                       color: p.textPrimary,
                       height: 1.32,
                     ),
@@ -191,7 +191,7 @@ class LessonCard extends StatelessWidget {
                 width: 6,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: p.statusLive,
+                  color: p.accent,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -200,7 +200,7 @@ class LessonCard extends StatelessWidget {
                 child: Text(
                   'Идёт сейчас · закончится через $left (в $endStr)',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: p.statusLive,
+                    color: p.accent,
                     fontWeight: FontWeight.w500,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),

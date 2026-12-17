@@ -118,7 +118,7 @@ class UpdateService {
   }
 
   /// Проверяет наличие новой версии в GitHub Releases, в папке `apk/` (`ipa/` на iOS)
-  /// ветки `main` и в открытых ветках PR репозитория.
+  /// ветки `main`. Тестовые пакеты из открытых PR не устанавливаются автоматически.
   Future<UpdateCheckResult> checkForUpdate() async {
     final current = await getInstalledVersion();
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -169,38 +169,8 @@ class UpdateService {
       lastError = e;
     }
 
-    // 3. Открытые PR (на случай публикации свежего пакета в рабочей ветке до слияния в main)
-    try {
-      final pullsResp = await _dio.get<dynamic>(
-        '${AppConstants.githubApiBaseUrl}/repos/'
-        '${AppConstants.githubOwner}/${AppConstants.githubRepo}/pulls',
-        queryParameters: const {'state': 'open', 'per_page': 5},
-      );
-      anyNetworkSuccess = true;
-      final branches = extractPrHeadBranches(pullsResp.data);
-      for (final branch in branches) {
-        if (branch == 'main') continue;
-        try {
-          final apkResp = await _dio.get<dynamic>(
-            '${AppConstants.githubApiBaseUrl}/repos/'
-            '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/$repoDir',
-            queryParameters: {'ref': branch},
-          );
-          candidates.addAll(
-            parseContentsApkResponse(
-              apkResp.data,
-              ref: branch,
-              folder: repoDir,
-              extensionFilter: packageExt,
-            ),
-          );
-        } catch (_) {
-          // Если в конкретной ветке нет папки — пропускаем.
-        }
-      }
-    } catch (e) {
-      lastError ??= e;
-    }
+    // Only published releases and main are trusted update channels.
+    // Unmerged PRs may contain test packages signed by another key.
 
     // 4. Резервный обход через веб-страницу GitHub, если лимит API исчерпан (HTTP 403/429)
     if (!anyNetworkSuccess) {
@@ -247,7 +217,7 @@ class UpdateService {
 
     for (final item in data) {
       if (item is! Map) continue;
-      if (item['draft'] == true) continue;
+      if (item['draft'] == true || item['prerelease'] == true) continue;
 
       final tagName = (item['tag_name'] as String?) ?? '';
       final releaseName = (item['name'] as String?) ?? '';
@@ -542,15 +512,29 @@ class UpdateService {
     if (!supportsDirectApkInstall) return false;
     try {
       final ok = await _channel.invokeMethod<bool>('canInstallPackages');
-      return ok ?? true;
-    } catch (_) {
-      return true;
+      if (ok == null) {
+        throw const UpdateServiceException('Android не вернул состояние разрешения установки.');
+      }
+      return ok;
+    } on PlatformException catch (e) {
+      throw UpdateServiceException(e.message ?? 'Не удалось проверить разрешение установки APK.');
+    } on MissingPluginException {
+      throw const UpdateServiceException('В этой сборке недоступна установка APK. Скачайте обновление через браузер.');
     }
   }
 
   Future<void> openInstallPermissionSettings() async {
     if (!supportsDirectApkInstall) return;
-    await _channel.invokeMethod<bool>('openInstallPermissionSettings');
+    try {
+      final opened = await _channel.invokeMethod<bool>('openInstallPermissionSettings');
+      if (opened != true) {
+        throw const UpdateServiceException('Не удалось открыть настройки разрешения установки APK.');
+      }
+    } on PlatformException catch (e) {
+      throw UpdateServiceException(e.message ?? 'Не удалось открыть настройки установки APK.');
+    } on MissingPluginException {
+      throw const UpdateServiceException('В этой сборке недоступны настройки установки APK.');
+    }
   }
 
   Future<void> installApk(String apkPath) async {
@@ -560,11 +544,16 @@ class UpdateService {
       );
     }
     try {
-      await _channel.invokeMethod<bool>('installApk', {'path': apkPath});
+      final started = await _channel.invokeMethod<bool>('installApk', {'path': apkPath});
+      if (started != true) {
+        throw const UpdateServiceException('Android не смог открыть установщик APK.');
+      }
     } on PlatformException catch (e) {
       throw UpdateServiceException(
         e.message ?? 'Не удалось запустить установщик обновления Android.',
       );
+    } on MissingPluginException {
+      throw const UpdateServiceException('В этой сборке недоступен установщик APK. Скачайте обновление через браузер.');
     }
   }
 

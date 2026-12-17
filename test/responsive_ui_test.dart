@@ -62,23 +62,37 @@ void main() {
     ];
   }
 
-  group('Дизайн-система Linear (палитра и типографика Inter)', () {
-    test('проверяет точные цвета палитры и шрифт Inter', () {
-      final dark = AppTheme.dark();
+  group('Дизайн-система НХТК (палитра и типографика Manrope)', () {
+    test('проверяет точные цвета палитры и шрифт Manrope', () {
+      final dark = AppTheme.dark(platform: TargetPlatform.android);
       const palette = LinearPalette.dark;
 
-      expect(palette.background, const Color(0xFF08090A));
-      expect(palette.surface, const Color(0xFF151516));
-      expect(palette.elevatedSurface, const Color(0xFF1C1D1F));
-      expect(palette.textPrimary, const Color(0xFFF7F8F8));
-      expect(palette.textSecondary, const Color(0xFF8A8F98));
-      expect(palette.accent, const Color(0xFF5E6AD2));
+      expect(palette.background, const Color(0xFF101218));
+      expect(palette.surface, const Color(0xFF1C202B));
+      expect(palette.elevatedSurface, const Color(0xFF272B38));
+      expect(palette.textPrimary, const Color(0xFFF5F5FA));
+      expect(palette.textSecondary, const Color(0xFFA5A7B3));
+      expect(palette.accent, const Color(0xFFB9C4FF));
 
-      expect(dark.scaffoldBackgroundColor, const Color(0xFF08090A));
-      expect(dark.colorScheme.primary, const Color(0xFF5E6AD2));
-      expect(dark.textTheme.bodyMedium?.fontFamily, 'Inter');
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF101218));
+      expect(dark.colorScheme.primary, const Color(0xFFB9C4FF));
+      expect(dark.textTheme.bodyMedium?.fontFamily, 'Manrope');
       expect(dark.cardTheme.elevation, 0);
     });
+  });
+
+  test('iOS and Android use separate surfaces and native platform settings', () {
+    final ios = AppTheme.dark(platform: TargetPlatform.iOS);
+    final android = AppTheme.dark(platform: TargetPlatform.android);
+    expect(ios.scaffoldBackgroundColor, Colors.black);
+    expect(ios.colorScheme.primary, const Color(0xFF69ABFF));
+    expect(android.colorScheme.primary, const Color(0xFFB9C4FF));
+    expect(ios.platform, TargetPlatform.iOS);
+    // Platform transitions come from this SDK, not a version-specific iOS class.
+    expect(ios.pageTransitionsTheme.builders[TargetPlatform.iOS], isNotNull);
+    expect(android.pageTransitionsTheme.builders[TargetPlatform.android], isNotNull);
+    expect(AppTheme.light(platform: TargetPlatform.android).colorScheme.primary,
+        const Color(0xFF4056B4));
   });
 
   group('Таймеры конца пары и перемены (resolveDayTimerStatus)', () {
