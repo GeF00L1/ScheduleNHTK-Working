@@ -113,7 +113,7 @@ class AnnouncementService {
       );
       if (response.statusCode == 304) {
         await _db.setSyncValue(_checkedAtKey, '${now.millisecondsSinceEpoch}');
-        return _activeAndUndismissed(cached, now);
+        return await _activeAndUndismissed(cached, now);
       }
       final announcements = validateDocument(response.data);
       await _db.setSyncValue(_payloadKey, jsonEncode({
@@ -122,11 +122,11 @@ class AnnouncementService {
       }));
       await _db.setSyncValue(_etagKey, response.headers.value('etag') ?? '');
       await _db.setSyncValue(_checkedAtKey, '${now.millisecondsSinceEpoch}');
-      return _activeAndUndismissed(announcements, now);
+      return await _activeAndUndismissed(announcements, now);
     } catch (_) {
       // При отсутствии сети остаётся последний валидный кеш, без навязчивого сообщения.
       await _db.setSyncValue(_checkedAtKey, '${now.millisecondsSinceEpoch}');
-      return _activeAndUndismissed(cached, now);
+      return await _activeAndUndismissed(cached, now);
     }
   }
 
