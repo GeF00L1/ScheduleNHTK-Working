@@ -118,17 +118,20 @@ class UpdateController extends StateNotifier<UpdateState> {
 
   final UpdateService _service;
   CancelToken? _cancelToken;
+  bool _startingUpdate = false;
 
   Future<void> _loadInstalledVersion() async {
-    final current = await _service.getInstalledVersion();
-    if (mounted) {
-      state = state.copyWith(installedVersion: current);
+    try {
+      final current = await _service.getInstalledVersion();
+      if (mounted) state = state.copyWith(installedVersion: current);
+    } catch (_) {
+      // Keep the built-in fallback; checking updates reports any service errors.
     }
   }
 
   /// Проверяет наличие последнего обновления.
   Future<void> checkForUpdate() async {
-    if (state.isBusy) return;
+    if (state.isBusy || _startingUpdate) return;
     state = state.copyWith(
       phase: UpdatePhase.checking,
       clearError: true,
@@ -175,6 +178,27 @@ class UpdateController extends StateNotifier<UpdateState> {
 
   /// Скачивает новую версию APK (если ещё не скачана) и запускает установку обновления.
   Future<void> startUpdate() async {
+    if (_startingUpdate || state.isBusy) return;
+    _startingUpdate = true;
+    try {
+      await _startUpdate();
+    } on UpdateServiceException catch (e) {
+      if (mounted) {
+        state = state.copyWith(phase: UpdatePhase.error, errorMessage: e.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(
+          phase: UpdatePhase.error,
+          errorMessage: 'Не удалось запустить обновление. Попробуйте ещё раз или откройте загрузку в браузере.',
+        );
+      }
+    } finally {
+      _startingUpdate = false;
+    }
+  }
+
+  Future<void> _startUpdate() async {
     final release = state.availableUpdate;
     if (release == null || state.isBusy) return;
 
@@ -239,6 +263,8 @@ class UpdateController extends StateNotifier<UpdateState> {
 
     if (!mounted) return;
 
+    // Preserve the download even when the permission bridge/settings fails.
+    state = state.copyWith(downloadedApkPath: apkPath);
     final allowed = await _service.canInstallPackages();
     if (!mounted) return;
     if (!allowed) {
@@ -272,20 +298,27 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// Вызывается при возвращении пользователя из системных настроек разрешений Android.
   Future<void> onAppResumed() async {
     if (state.phase != UpdatePhase.awaitingPermission) return;
-    final apkPath = state.downloadedApkPath;
-    if (apkPath == null) return;
-    final allowed = await _service.canInstallPackages();
-    if (!mounted || !allowed) return;
-
-    state = state.copyWith(
-      phase: UpdatePhase.readyToInstall,
-      clearError: true,
-    );
+    if (_startingUpdate) return;
     try {
-      await _service.installApk(apkPath);
+      // Returning without granting permission must not reopen settings in a loop.
+      if (!await _service.canInstallPackages() || !mounted) return;
+      await startUpdate();
+    } on UpdateServiceException catch (e) {
+      if (mounted) state = state.copyWith(phase: UpdatePhase.error, errorMessage: e.message);
     } catch (_) {
-      // Пользователь сможет повторно нажать «Обновить приложение».
+      if (mounted) {
+        state = state.copyWith(
+          phase: UpdatePhase.error,
+          errorMessage: 'Не удалось проверить разрешение установки APK.',
+        );
+      }
     }
+  }
+
+  @override
+  void dispose() {
+    _cancelToken?.cancel('disposed');
+    super.dispose();
   }
 
   /// Отменяет текущую загрузку APK.
@@ -297,9 +330,19 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// Открывает страницу обновления/APK во внешнем браузере (резервный способ).
   Future<void> openInBrowser() async {
     final release = state.availableUpdate;
-    final rawUrl = release?.downloadUrl ?? AppConstants.githubWebRepoUrl;
+    final rawUrl = release?.htmlUrl ?? AppConstants.githubWebRepoUrl;
     final uri = Uri.tryParse(rawUrl);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw const UpdateServiceException('Не удалось открыть браузер для загрузки обновления.');
+      }
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(
+          phase: UpdatePhase.error,
+          errorMessage: 'Не удалось открыть браузер для загрузки обновления.',
+        );
+      }
+    }
   }
 }

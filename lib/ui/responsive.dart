@@ -26,9 +26,9 @@ class ScreenLayout {
 
   /// Адаптивный горизонтальный отступ карточек.
   double get horizontalMargin {
-    if (isCompact) return 10;
+    if (isCompact) return 16;
     if (isExpanded) return 24;
-    return 16;
+    return 20;
   }
 
   /// Число колонок для сетки групп на широких экранах.

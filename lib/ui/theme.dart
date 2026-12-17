@@ -1,9 +1,9 @@
-/// Дизайн-система и тема оформления в духе Linear:
-/// строгая иерархия поверхностей, шрифт Inter, тонкие малоконтрастные границы,
-/// компактная типографика, отсутствие лишних градиентов и теней, быстрые переходы <= 150ms.
+/// Платформенная дизайн-система НХТК: Manrope, тональные поверхности,
+/// отдельные палитры iOS/Android и системные статусные строки.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Семантические токены палитры (тёмная тема — основная эталонная палитра).
@@ -45,18 +45,18 @@ class LinearPalette extends ThemeExtension<LinearPalette> {
 
   /// Основная тёмная палитра Linear-inspired.
   static const LinearPalette dark = LinearPalette(
-    background: Color(0xFF08090A),
-    surface: Color(0xFF151516),
-    elevatedSurface: Color(0xFF1C1D1F),
-    hoverSurface: Color(0xFF202124),
-    textPrimary: Color(0xFFF7F8F8),
-    textSecondary: Color(0xFF8A8F98),
-    textTertiary: Color(0xFF5E636E),
-    accent: Color(0xFF5E6AD2),
-    accentSubtle: Color(0x245E6AD2),
-    borderSubtle: Color(0xFF222326),
-    borderStrong: Color(0xFF2E3035),
-    divider: Color(0xFF1B1C1F),
+    background: Color(0xFF101218),
+    surface: Color(0xFF1C202B),
+    elevatedSurface: Color(0xFF272B38),
+    hoverSurface: Color(0xFF303648),
+    textPrimary: Color(0xFFF5F5FA),
+    textSecondary: Color(0xFFA5A7B3),
+    textTertiary: Color(0xFF8B90A2),
+    accent: Color(0xFFB9C4FF),
+    accentSubtle: Color(0xFF2D3B70),
+    borderSubtle: Color(0xFF2B303E),
+    borderStrong: Color(0xFF3A4254),
+    divider: Color(0xFF252A36),
     statusLive: Color(0xFF4CB782),
     statusWarning: Color(0xFFE5993E),
     statusDanger: Color(0xFFEB5757),
@@ -64,15 +64,15 @@ class LinearPalette extends ThemeExtension<LinearPalette> {
 
   /// Чистая минималистичная светлая вариация (если выбрана в настройках).
   static const LinearPalette light = LinearPalette(
-    background: Color(0xFFF7F8F9),
+    background: Color(0xFFF7F8FF),
     surface: Color(0xFFFFFFFF),
-    elevatedSurface: Color(0xFFF1F2F4),
-    hoverSurface: Color(0xFFEBEDF0),
-    textPrimary: Color(0xFF151516),
-    textSecondary: Color(0xFF6B707B),
-    textTertiary: Color(0xFF969BA6),
-    accent: Color(0xFF5E6AD2),
-    accentSubtle: Color(0x1A5E6AD2),
+    elevatedSurface: Color(0xFFECEEF9),
+    hoverSurface: Color(0xFFE2E6F5),
+    textPrimary: Color(0xFF191C24),
+    textSecondary: Color(0xFF656B7A),
+    textTertiary: Color(0xFF777E90),
+    accent: Color(0xFF4056B4),
+    accentSubtle: Color(0xFFDEE3FF),
     borderSubtle: Color(0xFFE4E6EB),
     borderStrong: Color(0xFFD2D5DC),
     divider: Color(0xFFECEEF2),
@@ -178,27 +178,43 @@ class LinearPageTransitionsBuilder extends PageTransitionsBuilder {
 class AppTheme {
   AppTheme._();
 
-  static const String fontFamily = 'Inter';
+  static const String fontFamily = 'Manrope';
   static const Duration fastDuration = Duration(milliseconds: 120);
 
   /// Основные константы палитры для прямого доступа и тестов.
-  static const Color backgroundDark = Color(0xFF08090A);
-  static const Color surfaceDark = Color(0xFF151516);
-  static const Color elevatedDark = Color(0xFF1C1D1F);
-  static const Color textPrimaryDark = Color(0xFFF7F8F8);
-  static const Color textSecondaryDark = Color(0xFF8A8F98);
-  static const Color accent = Color(0xFF5E6AD2);
+  static const Color backgroundDark = Color(0xFF101218);
+  static const Color surfaceDark = Color(0xFF1C202B);
+  static const Color elevatedDark = Color(0xFF272B38);
+  static const Color textPrimaryDark = Color(0xFFF5F5FA);
+  static const Color textSecondaryDark = Color(0xFFA5A7B3);
+  static const Color accent = Color(0xFFB9C4FF);
 
-  static ThemeData light() => _build(Brightness.light, LinearPalette.light);
-  static ThemeData dark() => _build(Brightness.dark, LinearPalette.dark);
+  static double radiusOf(BuildContext context) =>
+      Theme.of(context).platform == TargetPlatform.iOS ? 18 : 24;
 
-  static ThemeData _build(Brightness brightness, LinearPalette p) {
+  static ThemeData light({TargetPlatform? platform}) =>
+      _build(Brightness.light, platform ?? defaultTargetPlatform);
+  static ThemeData dark({TargetPlatform? platform}) =>
+      _build(Brightness.dark, platform ?? defaultTargetPlatform);
+
+  static ThemeData _build(Brightness brightness, TargetPlatform platform) {
     final isDark = brightness == Brightness.dark;
+    final ios = platform == TargetPlatform.iOS;
+    final radius = ios ? 18.0 : 24.0;
+    var p = isDark ? LinearPalette.dark : LinearPalette.light;
+    if (ios) {
+      p = p.copyWith(
+        background: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
+        surface: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
+        accent: isDark ? const Color(0xFF69ABFF) : const Color(0xFF0066D6),
+        accentSubtle: isDark ? const Color(0xFF112B46) : const Color(0xFFDCEBFF),
+      );
+    }
 
     final scheme = ColorScheme(
       brightness: brightness,
       primary: p.accent,
-      onPrimary: const Color(0xFFF7F8F8),
+      onPrimary: p.background,
       primaryContainer: p.accentSubtle,
       onPrimaryContainer: p.textPrimary,
       secondary: p.textSecondary,
@@ -208,7 +224,7 @@ class AppTheme {
       tertiary: p.statusLive,
       onTertiary: p.background,
       error: p.statusDanger,
-      onError: const Color(0xFFF7F8F8),
+      onError: const Color(0xFFF5F5FA),
       errorContainer: p.statusDanger.withValues(alpha: 0.14),
       onErrorContainer: p.statusDanger,
       surface: p.surface,
@@ -225,6 +241,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      platform: platform,
       brightness: brightness,
       fontFamily: fontFamily,
       colorScheme: scheme,
@@ -239,7 +256,7 @@ class AppTheme {
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: LinearPageTransitionsBuilder(),
-          TargetPlatform.iOS: LinearPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.linux: LinearPageTransitionsBuilder(),
           TargetPlatform.macOS: LinearPageTransitionsBuilder(),
           TargetPlatform.windows: LinearPageTransitionsBuilder(),
@@ -250,12 +267,12 @@ class AppTheme {
         foregroundColor: p.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
-        toolbarHeight: 48,
+        toolbarHeight: 76,
         centerTitle: false,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: textTheme.titleMedium?.copyWith(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
+          fontSize: ios ? 28 : 26,
+          fontWeight: ios ? FontWeight.w700 : FontWeight.w500,
           letterSpacing: -0.25,
           color: p.textPrimary,
         ),
@@ -263,7 +280,7 @@ class AppTheme {
         actionsIconTheme: IconThemeData(color: p.textSecondary, size: 17),
         systemOverlayStyle:
             isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        shape: Border(bottom: BorderSide(color: p.divider, width: 1)),
+        shape: const Border(),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -271,7 +288,7 @@ class AppTheme {
         color: p.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(radius),
           side: BorderSide(color: p.borderSubtle, width: 1),
         ),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -297,10 +314,10 @@ class AppTheme {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(32, 32)),
-          fixedSize: const WidgetStatePropertyAll(Size(32, 32)),
+          minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          fixedSize: const WidgetStatePropertyAll(Size(48, 48)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          iconSize: const WidgetStatePropertyAll(16),
+          iconSize: const WidgetStatePropertyAll(20),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) return p.textTertiary;
             if (states.contains(WidgetState.hovered) ||
@@ -317,7 +334,7 @@ class AppTheme {
             return Colors.transparent;
           }),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
           ),
           animationDuration: fastDuration,
         ),
@@ -331,26 +348,26 @@ class AppTheme {
             }
             if (states.contains(WidgetState.pressed) ||
                 states.contains(WidgetState.hovered)) {
-              return const Color(0xFF6B77E0);
+              return p.accent.withValues(alpha: 0.8);
             }
             return p.accent;
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) return p.textTertiary;
-            return const Color(0xFFF7F8F8);
+            return p.background;
           }),
           textStyle: WidgetStatePropertyAll(
             textTheme.labelLarge?.copyWith(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.w500,
             ),
           ),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           ),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
           ),
           animationDuration: fastDuration,
         ),
@@ -378,16 +395,16 @@ class AppTheme {
           }),
           textStyle: WidgetStatePropertyAll(
             textTheme.labelLarge?.copyWith(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.w500,
             ),
           ),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           ),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
           ),
           animationDuration: fastDuration,
         ),
@@ -411,16 +428,16 @@ class AppTheme {
           }),
           textStyle: WidgetStatePropertyAll(
             textTheme.labelMedium?.copyWith(
-              fontSize: 12.5,
+              fontSize: 14,
               fontWeight: FontWeight.w500,
             ),
           ),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           ),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
           ),
           animationDuration: fastDuration,
         ),
@@ -434,15 +451,15 @@ class AppTheme {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: p.borderSubtle, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: p.borderSubtle, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: p.accent, width: 1),
         ),
       ),
@@ -451,7 +468,7 @@ class AppTheme {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(radius),
           side: BorderSide(color: p.borderStrong, width: 1),
         ),
         textStyle: textTheme.bodyMedium?.copyWith(color: p.textPrimary),
@@ -461,7 +478,7 @@ class AppTheme {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(radius),
           side: BorderSide(color: p.borderStrong, width: 1),
         ),
         titleTextStyle: textTheme.titleMedium?.copyWith(
@@ -478,7 +495,7 @@ class AppTheme {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
           side: BorderSide(color: p.borderStrong, width: 1),
         ),
       ),
@@ -495,7 +512,7 @@ class AppTheme {
         backgroundColor: p.elevatedSurface,
         contentTextStyle: textTheme.bodySmall?.copyWith(color: p.textPrimary),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(radius),
           side: BorderSide(color: p.borderStrong, width: 1),
         ),
       ),
@@ -542,7 +559,7 @@ class AppTheme {
       ),
       titleSmall: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
         height: 1.35,
@@ -550,7 +567,7 @@ class AppTheme {
       ),
       bodyLarge: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 14,
+        fontSize: 16,
         fontWeight: FontWeight.w500,
         letterSpacing: -0.12,
         height: 1.4,
@@ -558,7 +575,7 @@ class AppTheme {
       ),
       bodyMedium: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: FontWeight.w400,
         letterSpacing: -0.08,
         height: 1.4,
@@ -574,7 +591,7 @@ class AppTheme {
       ),
       labelLarge: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 12.5,
+        fontSize: 16,
         fontWeight: FontWeight.w500,
         letterSpacing: -0.05,
         height: 1.3,

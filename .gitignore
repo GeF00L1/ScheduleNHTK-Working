@@ -35,3 +35,8 @@ ios/Runner.xcworkspace/xcuserdata/
 # Прочее
 *.log
 .DS_Store
+
+# Local design tooling
+.cache/
+.venv/
+__pycache__/

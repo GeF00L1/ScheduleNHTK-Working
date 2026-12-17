@@ -1,7 +1,7 @@
 name: nhtk_schedule
 description: Расписание НХТК им. Д. И. Менделеева — минималистичный интерфейс, системные виджеты и напоминания.
 publish_to: 'none'
-version: 1.5.0+7
+version: 1.5.1+8
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -53,9 +53,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: Inter
+    - family: Manrope
       fonts:
-        - asset: assets/fonts/InterVariable.ttf
+        - asset: assets/fonts/Manrope-400.ttf
+          weight: 400
+        - asset: assets/fonts/Manrope-500.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-700.ttf
+          weight: 700
     - family: lucide
       fonts:
         - asset: assets/fonts/lucide.ttf

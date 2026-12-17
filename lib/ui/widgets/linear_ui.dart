@@ -20,7 +20,7 @@ class LinearSurface extends StatefulWidget {
     this.elevated = false,
     this.borderColor,
     this.leftStripeColor,
-    this.radius = 8,
+    this.radius,
   });
 
   final Widget child;
@@ -30,7 +30,7 @@ class LinearSurface extends StatefulWidget {
   final bool elevated;
   final Color? borderColor;
   final Color? leftStripeColor;
-  final double radius;
+  final double? radius;
 
   @override
   State<LinearSurface> createState() => _LinearSurfaceState();
@@ -43,6 +43,7 @@ class _LinearSurfaceState extends State<LinearSurface> {
   @override
   Widget build(BuildContext context) {
     final p = LinearPalette.of(context);
+    final radius = widget.radius ?? AppTheme.radiusOf(context);
     final interactive = widget.onTap != null;
     final baseColor = widget.elevated ? p.elevatedSurface : p.surface;
     final bgColor = interactive && (_pressed || _hovered)
@@ -62,8 +63,8 @@ class _LinearSurfaceState extends State<LinearSurface> {
               decoration: BoxDecoration(
                 color: widget.leftStripeColor,
                 borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(widget.radius),
-                  bottomLeft: Radius.circular(widget.radius),
+                  topLeft: Radius.circular(radius),
+                  bottomLeft: Radius.circular(radius),
                 ),
               ),
             ),
@@ -80,7 +81,7 @@ class _LinearSurfaceState extends State<LinearSurface> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(widget.radius),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: effectiveBorder, width: 1),
       ),
       child: content,

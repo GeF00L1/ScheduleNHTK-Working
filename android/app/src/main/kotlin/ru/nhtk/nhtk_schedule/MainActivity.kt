@@ -118,6 +118,11 @@ class MainActivity : FlutterActivity() {
                             result.error("FILE_NOT_FOUND", "Файл APK не найден", null)
                             return@setMethodCallHandler
                         }
+                        val validationError = validateUpdate(file)
+                        if (validationError != null) {
+                            result.error("INCOMPATIBLE_APK", validationError, null)
+                            return@setMethodCallHandler
+                        }
                         val uri = FileProvider.getUriForFile(
                             this,
                             "$packageName.fileprovider",
@@ -137,6 +142,53 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** Fail with an actionable message before opening Android's generic installer. */
+    @Suppress("DEPRECATION")
+    private fun validateUpdate(file: File): String? {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val incoming = packageManager.getPackageArchiveInfo(file.absolutePath, flags)
+            ?: return "Android не может прочитать APK. Удалите загрузку и скачайте пакет заново."
+        if (incoming.packageName != packageName) {
+            return "Этот APK предназначен для другого приложения. Скачайте релиз Расписания НХТК."
+        }
+        val installed = packageManager.getPackageInfo(packageName, flags)
+        val newCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) incoming.longVersionCode
+            else incoming.versionCode.toLong()
+        val oldCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installed.longVersionCode
+            else installed.versionCode.toLong()
+        if (newCode <= oldCode) {
+            return "Сборка APK не новее установленной. Нужен релиз с большим номером сборки (versionCode)."
+        }
+        val compatible = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = incoming.signingInfo
+            val signers = info?.apkContentsSigners
+            if (info == null || signers.isNullOrEmpty()) false
+            else if (info.hasMultipleSigners()) {
+                signers.map { it.toCharsString() }.toSet() ==
+                    installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+            } else {
+                // Accept the installed certificate in the incoming signing lineage,
+                // including a valid Android signing-key rotation.
+                val oldSigners = installed.signingInfo?.apkContentsSigners
+                val history = info.signingCertificateHistory ?: signers
+                !oldSigners.isNullOrEmpty() && oldSigners.all { old -> history.any { it == old } }
+            }
+        } else {
+            val old = installed.signatures
+            val next = incoming.signatures
+            !old.isNullOrEmpty() && !next.isNullOrEmpty() &&
+                old.map { it.toCharsString() }.toSet() == next.map { it.toCharsString() }.toSet()
+        }
+        if (!compatible) {
+            return "APK подписан другим ключом. Обновить приложение без потери данных можно только сборкой с совместимой подписью. Сообщите разработчику; не удаляйте приложение, если хотите сохранить данные."
+        }
+        return null
     }
 
     private fun currentPackageInfo(): PackageInfo {

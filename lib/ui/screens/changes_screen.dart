@@ -23,11 +23,7 @@ class ChangesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Назад',
-          icon: const Icon(LucideIcons.chevronLeft, size: 17),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
+        automaticallyImplyLeading: Navigator.of(context).canPop(),
         title: const Text('История изменений'),
       ),
       body: ResponsiveBody(

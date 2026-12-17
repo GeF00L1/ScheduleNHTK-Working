@@ -2,6 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +14,7 @@ import '../update/update_controller.dart';
 import 'lucide_icons.dart';
 import 'responsive.dart';
 import 'screens/group_pick_screen.dart';
-import 'screens/home_screen.dart';
+import 'screens/changes_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
 import 'theme.dart';
@@ -40,6 +42,19 @@ class NhtkScheduleApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) {
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+              .copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: LinearPalette.of(context).surface,
+                systemNavigationBarIconBrightness:
+                    dark ? Brightness.light : Brightness.dark,
+              ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const RootGate(),
     );
   }
@@ -169,8 +184,8 @@ class _NavItemSpec {
 }
 
 const List<_NavItemSpec> _kNavItems = [
-  _NavItemSpec(icon: LucideIcons.layoutDashboard, label: 'Главная'),
   _NavItemSpec(icon: LucideIcons.calendar, label: 'Расписание'),
+  _NavItemSpec(icon: LucideIcons.refreshCw, label: 'Изменения'),
   _NavItemSpec(icon: LucideIcons.slidersHorizontal, label: 'Настройки'),
 ];
 
@@ -240,8 +255,8 @@ class _MainShellState extends ConsumerState<MainShell>
     final stack = IndexedStack(
       index: _index,
       children: const [
-        HomeScreen(),
         ScheduleScreen(),
+        ChangesScreen(),
         SettingsScreen(),
       ],
     );
@@ -444,99 +459,39 @@ class _SidebarTileState extends State<_SidebarTile> {
   }
 }
 
-/// Компактная нижняя панель навигации без теней с тонким верхним разделителем.
+/// Native platform navigation; the operating system owns status/gesture bars.
 class _LinearBottomBar extends StatelessWidget {
-  const _LinearBottomBar({
-    required this.selectedIndex,
-    required this.onSelect,
-  });
-
+  const _LinearBottomBar({required this.selectedIndex, required this.onSelect});
   final int selectedIndex;
   final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final p = LinearPalette.of(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: p.background,
-        border: Border(top: BorderSide(color: p.divider, width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 52,
-          child: Row(
-            children: [
-              for (var i = 0; i < _kNavItems.length; i++)
-                Expanded(
-                  child: _BottomBarItem(
-                    spec: _kNavItems[i],
-                    active: i == selectedIndex,
-                    onTap: () => onSelect(i),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomBarItem extends StatelessWidget {
-  const _BottomBarItem({
-    required this.spec,
-    required this.active,
-    required this.onTap,
-  });
-
-  final _NavItemSpec spec;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = LinearPalette.of(context);
-    final fg = active ? p.textPrimary : p.textSecondary;
-    final iconColor = active ? p.accent : p.textSecondary;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Center(
-        child: AnimatedContainer(
-          duration: AppTheme.fastDuration,
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-          decoration: BoxDecoration(
-            color: active ? p.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: active ? p.borderSubtle : Colors.transparent,
-              width: 1,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(spec.icon, size: 16.5, color: iconColor),
-              const SizedBox(height: 2.5),
-              Text(
-                spec.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 10.5,
-                      color: fg,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final items = [
+      for (final item in _kNavItems)
+        BottomNavigationBarItem(icon: Icon(item.icon), label: item.label),
+    ];
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return CupertinoTabBar(
+        currentIndex: selectedIndex,
+        onTap: onSelect,
+        activeColor: p.accent,
+        inactiveColor: p.textSecondary,
+        backgroundColor: p.surface,
+        items: items,
+      );
+    }
+    return NavigationBar(
+      selectedIndex: selectedIndex,
+      onDestinationSelected: onSelect,
+      backgroundColor: p.surface,
+      indicatorColor: p.accentSubtle,
+      surfaceTintColor: Colors.transparent,
+      destinations: [
+        for (final item in _kNavItems)
+          NavigationDestination(icon: Icon(item.icon), label: item.label),
+      ],
     );
   }
 }
