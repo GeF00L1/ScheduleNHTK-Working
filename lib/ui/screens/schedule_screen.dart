@@ -306,8 +306,8 @@ class _DayViewState extends ConsumerState<_DayView> {
         if (lessons.isEmpty) {
           final online = ref.watch(connectivityProvider).value ?? true;
           if (!online) {
-            return Center(child: Padding(
-              padding: const EdgeInsets.all(24),
+            return const Center(child: Padding(
+              padding: EdgeInsets.all(24),
               child: Text('Нет сети. Для этого дня нет сохранённых занятий. Подключитесь к интернету и обновите расписание.',
                   textAlign: TextAlign.center),
             ));
@@ -353,7 +353,7 @@ class _DayViewState extends ConsumerState<_DayView> {
                     Text(timer.currentLesson != null ? 'До конца пары' : 'До следующей пары',
                         style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 6),
-                    Text(countdownText(nowMs, target!),
+                    Text(countdownText(nowMs, target),
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             color: LinearPalette.of(context).accent)),
                   ]),

@@ -253,15 +253,9 @@ class AppTheme {
       hoverColor: p.hoverSurface.withValues(alpha: 0.55),
       textTheme: textTheme,
       extensions: [p],
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: LinearPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: LinearPageTransitionsBuilder(),
-          TargetPlatform.macOS: LinearPageTransitionsBuilder(),
-          TargetPlatform.windows: LinearPageTransitionsBuilder(),
-        },
-      ),
+      // Use the SDK's platform defaults. Named iOS transition builders differ
+      // between Flutter versions; the default theme selects a supported one.
+      pageTransitionsTheme: const PageTransitionsTheme(),
       appBarTheme: AppBarTheme(
         backgroundColor: p.background,
         foregroundColor: p.textPrimary,

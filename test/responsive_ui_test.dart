@@ -88,6 +88,9 @@ void main() {
     expect(ios.colorScheme.primary, const Color(0xFF69ABFF));
     expect(android.colorScheme.primary, const Color(0xFFB9C4FF));
     expect(ios.platform, TargetPlatform.iOS);
+    // Platform transitions come from this SDK, not a version-specific iOS class.
+    expect(ios.pageTransitionsTheme.builders[TargetPlatform.iOS], isNotNull);
+    expect(android.pageTransitionsTheme.builders[TargetPlatform.android], isNotNull);
     expect(AppTheme.light(platform: TargetPlatform.android).colorScheme.primary,
         const Color(0xFF4056B4));
   });
