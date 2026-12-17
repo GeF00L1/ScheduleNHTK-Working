@@ -53,17 +53,16 @@ class NhtkScheduleApp extends ConsumerWidget {
                 systemNavigationBarIconBrightness:
                     dark ? Brightness.light : Brightness.dark,
               ),
-          child: child ?? const SizedBox.shrink(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child ?? const SizedBox.shrink(),
+              const AnnouncementOverlay(),
+            ],
+          ),
         );
       },
       home: const RootGate(),
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          child ?? const SizedBox.shrink(),
-          const AnnouncementOverlay(),
-        ],
-      ),
     );
   }
 }

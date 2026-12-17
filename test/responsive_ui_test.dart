@@ -229,7 +229,13 @@ void main() {
       expect(find.text('Обновление приложения'), findsNothing);
 
       // Проверяем открытие и закрытие диалогового окна деталей пары
-      await tester.tap(find.text('Физическая и коллоидная химия'));
+      // Larger cards may put this lesson below the initial viewport.
+      // Scroll as a user would; don't tap an off-screen text widget.
+      final secondLesson = find.text('Физическая и коллоидная химия');
+      await tester.ensureVisible(secondLesson);
+      await tester.pumpAndSettle();
+      expect(secondLesson.hitTestable(), findsOneWidget);
+      await tester.tap(secondLesson, warnIfMissed: true);
       await tester.pumpAndSettle();
       expect(find.text('Пара № 2'), findsOneWidget);
       expect(find.text('Закрыть'), findsOneWidget);
