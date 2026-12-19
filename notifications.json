@@ -1,12 +1,4 @@
 {
   "schemaVersion": 1,
-  "announcements": [
-    {
-      "id": "300f261997ee472786b3e2a14443e3c3",
-      "title": "хуй",
-      "body": "хуй",
-      "startsAt": "2026-12-19T18:39:15Z",
-      "expiresAt": "2026-12-20T18:39:15Z"
-    }
-  ]
+  "announcements": []
 }
