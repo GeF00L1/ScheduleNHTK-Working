@@ -1,4 +1,12 @@
 {
   "schemaVersion": 1,
-  "announcements": []
+  "announcements": [
+    {
+      "id": "b46c717635904d6eb0178d9f61bf113a",
+      "title": "Приветствие",
+      "body": "Добро пожаловать в приложение-расписание",
+      "startsAt": "2026-12-19T18:38:03Z",
+      "expiresAt": "2026-12-20T18:38:03Z"
+    }
+  ]
 }
