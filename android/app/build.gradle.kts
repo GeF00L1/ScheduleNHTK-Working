@@ -57,7 +57,11 @@ android {
     buildTypes {
         release {
             // Debug signing is only a local-development fallback. CI requires a stable key.
-            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            signingConfig = when {
+                hasReleaseKey -> signingConfigs.getByName("release")
+                System.getenv("NHTK_UNSIGNED_BUILD") == "true" -> null
+                else -> signingConfigs.getByName("debug")
+            }
         }
     }
 }

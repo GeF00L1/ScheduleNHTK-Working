@@ -368,6 +368,21 @@ class UpdateService {
         best = c;
       }
     }
+    // Releases and main often contain the same APK. Keep the second route
+    // when the release CDN is unavailable on the device.
+    if (best.apiRawDownloadUrl == null) {
+      for (final other in candidates) {
+        if (other.fileName == best.fileName && other.version == best.version &&
+            other.apiRawDownloadUrl != null && other.sizeBytes == best.sizeBytes) {
+          return AppReleaseInfo(
+            version: best.version, fileName: best.fileName,
+            downloadUrl: best.downloadUrl, htmlUrl: best.htmlUrl,
+            apiRawDownloadUrl: other.apiRawDownloadUrl,
+            sizeBytes: best.sizeBytes, notes: best.notes, publishedAt: best.publishedAt,
+          );
+        }
+      }
+    }
     return best;
   }
 
@@ -401,7 +416,7 @@ class UpdateService {
     final urlsToTry = <({String url, Map<String, String> headers})>[
       (
         url: release.downloadUrl,
-        headers: const {'User-Agent': AppConstants.userAgent},
+        headers: const {'User-Agent': AppConstants.userAgent, 'Accept': 'application/octet-stream'},
       ),
       if (release.apiRawDownloadUrl != null)
         (
@@ -551,6 +566,7 @@ class UpdateService {
     } on PlatformException catch (e) {
       throw UpdateServiceException(
         e.message ?? 'Не удалось запустить установщик обновления Android.',
+        missingFile: e.code == 'FILE_NOT_FOUND',
       );
     } on MissingPluginException {
       throw const UpdateServiceException('В этой сборке недоступен установщик APK. Скачайте обновление через браузер.');
@@ -575,7 +591,8 @@ class UpdateService {
 }
 
 class UpdateServiceException implements Exception {
-  const UpdateServiceException(this.message);
+  const UpdateServiceException(this.message, {this.missingFile = false});
+  final bool missingFile;
   final String message;
 
   @override

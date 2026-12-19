@@ -118,6 +118,7 @@ LazyDatabase _openConnection() {
 ])
 class AppDb extends _$AppDb {
   AppDb() : super(_openConnection());
+  AppDb.inMemory() : super(NativeDatabase.memory());
 
   @override
   int get schemaVersion => 1;
@@ -221,6 +222,19 @@ class AppDb extends _$AppDb {
   }
 
   // ----- Состояние синхронизации -----
+
+  // The UI and WorkManager can observe one post simultaneously.
+  Future<bool> claimAnnouncement(String key) async {
+    return await customUpdate(
+      'INSERT OR IGNORE INTO sync_state ("key", value) VALUES (?, ?)',
+      variables: [Variable.withString(key), Variable.withString('1')],
+      updates: {syncState},
+    ) == 1;
+  }
+
+  Future<void> releaseAnnouncement(String key) async {
+    await (delete(syncState)..where((t) => t.key.equals(key))).go();
+  }
 
   Future<String?> getSyncValue(String key) async {
     final row = await (select(syncState)..where((t) => t.key.equals(key)))

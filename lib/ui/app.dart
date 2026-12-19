@@ -18,6 +18,7 @@ import 'screens/group_pick_screen.dart';
 import 'screens/changes_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/teachers_screen.dart';
 import 'theme.dart';
 import 'widgets/linear_ui.dart';
 
@@ -53,17 +54,13 @@ class NhtkScheduleApp extends ConsumerWidget {
                 systemNavigationBarIconBrightness:
                     dark ? Brightness.light : Brightness.dark,
               ),
-          child: child ?? const SizedBox.shrink(),
+          child: Stack(fit: StackFit.expand, children: [
+            child ?? const SizedBox.shrink(),
+            const AnnouncementOverlay(),
+          ]),
         );
       },
       home: const RootGate(),
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          child ?? const SizedBox.shrink(),
-          const AnnouncementOverlay(),
-        ],
-      ),
     );
   }
 }
@@ -194,6 +191,7 @@ class _NavItemSpec {
 const List<_NavItemSpec> _kNavItems = [
   _NavItemSpec(icon: LucideIcons.calendar, label: 'Расписание'),
   _NavItemSpec(icon: LucideIcons.refreshCw, label: 'Изменения'),
+  _NavItemSpec(icon: Icons.school_outlined, label: 'Педагоги'),
   _NavItemSpec(icon: LucideIcons.slidersHorizontal, label: 'Настройки'),
 ];
 
@@ -265,6 +263,7 @@ class _MainShellState extends ConsumerState<MainShell>
       children: const [
         ScheduleScreen(),
         ChangesScreen(),
+        TeachersScreen(),
         SettingsScreen(),
       ],
     );
@@ -492,6 +491,9 @@ class _LinearBottomBar extends StatelessWidget {
     }
     return NavigationBar(
       selectedIndex: selectedIndex,
+      labelBehavior: MediaQuery.sizeOf(context).width < 400
+          ? NavigationDestinationLabelBehavior.onlyShowSelected
+          : NavigationDestinationLabelBehavior.alwaysShow,
       onDestinationSelected: onSelect,
       backgroundColor: p.surface,
       indicatorColor: p.accentSubtle,

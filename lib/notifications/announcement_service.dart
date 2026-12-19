@@ -5,10 +5,15 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../core/constants.dart';
 import '../storage/db.dart';
+import '../storage/settings.dart';
+import 'notification_service.dart';
 
 const announcementSourceUrl =
     'https://raw.githubusercontent.com/GeF00L1/ScheduleNHTK-Working/main/notifications.json';
+const announcementApiUrl = '${AppConstants.githubApiBaseUrl}/repos/'
+    '${AppConstants.githubOwner}/${AppConstants.githubRepo}/contents/notifications.json?ref=main';
 const announcementRefreshInterval = Duration(minutes: 10);
 
 class Announcement {
@@ -82,8 +87,12 @@ class Announcement {
 }
 
 class AnnouncementService {
-  AnnouncementService(this._db, {Dio? dio}) : _dio = dio ?? Dio();
+  AnnouncementService(this._db, {Dio? dio, Future<void> Function(int,String,String)? show})
+    : _show = show ?? NotificationService.instance.showAnnouncement, _dio = dio ?? Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 15)));
 
+  final Future<void> Function(int,String,String) _show;
   final AppDb _db;
   final Dio _dio;
   static const _payloadKey = 'announcementPayloadV1';
@@ -101,32 +110,60 @@ class AnnouncementService {
       return _activeAndUndismissed(cached, now);
     }
 
-    try {
-      final etag = await _db.getSyncValue(_etagKey);
-      final response = await _dio.get<dynamic>(
-        announcementSourceUrl,
-        options: Options(
-          responseType: ResponseType.json,
-          headers: {if (etag != null && etag.isNotEmpty) 'If-None-Match': etag},
-          validateStatus: (status) => status == 304 || (status != null && status >= 200 && status < 300),
-        ),
-      );
-      if (response.statusCode == 304) {
-        await _db.setSyncValue(_checkedAtKey, '${now.millisecondsSinceEpoch}');
-        return _activeAndUndismissed(cached, now);
+    // Manual sync reads the same branch and file that the publisher updates.
+    // The raw CDN can cache the old file for several minutes after a commit.
+    final sources = force
+        ? [announcementApiUrl, announcementSourceUrl]
+        : [announcementSourceUrl, announcementApiUrl];
+    for (final url in sources) {
+      try {
+        final raw = url == announcementSourceUrl;
+        final etag = raw ? await _db.getSyncValue(_etagKey) : null;
+        final response = await _dio.get<String>(
+          url,
+          options: Options(
+            responseType: ResponseType.plain,
+            headers: {
+              if (!raw) 'Accept': 'application/vnd.github.raw+json',
+              if (!force && cachedRaw != null && etag != null && etag.isNotEmpty)
+                'If-None-Match': etag,
+            },
+            validateStatus: (status) => status == 304 || status == 200,
+          ),
+        );
+        final posts = response.statusCode == 304
+            ? cached
+            : validateDocument(jsonDecode(response.data!));
+        await _db.transaction(() async {
+          if (response.statusCode != 304) {
+            await _db.setSyncValue(_payloadKey, response.data!);
+            await _db.setSyncValue(_etagKey, raw ? response.headers.value('etag') ?? '' : '');
+          }
+          await _db.setSyncValue(_checkedAtKey, '${now.millisecondsSinceEpoch}');
+        });
+        return await _activeAndUndismissed(posts, now);
+      } on DioException {
+        continue;
+      } on FormatException {
+        continue;
       }
-      final announcements = validateDocument(response.data);
-      await _db.setSyncValue(_payloadKey, jsonEncode({
-        'schemaVersion': 1,
-        'announcements': announcements.map((item) => item.toJson()).toList(),
-      }));
-      await _db.setSyncValue(_etagKey, response.headers.value('etag') ?? '');
-      await _db.setSyncValue(_checkedAtKey, '${now.millisecondsSinceEpoch}');
-      return _activeAndUndismissed(announcements, now);
-    } catch (_) {
-      // При отсутствии сети остаётся последний валидный кеш, без навязчивого сообщения.
-      await _db.setSyncValue(_checkedAtKey, '${now.millisecondsSinceEpoch}');
-      return _activeAndUndismissed(cached, now);
+    }
+    // A failed request must not suppress a retry after connectivity returns.
+    return _activeAndUndismissed(cached, now);
+  }
+
+  Future<void> notifyNew(List<Announcement> items) async {
+    if (items.isEmpty || !(await SettingsService().load()).notificationsEnabled) return;
+    for (final item in items) {
+      final key = 'announcementSent.${item.id}';
+      if (!await _db.claimAnnouncement(key)) continue;
+      // Stable IDs let Android replace concurrent foreground/background deliveries.
+      final id = item.id.codeUnits.fold<int>(0, (a, b) => (31 * a + b) & 0x3fffffff);
+      try {
+        await _show(id, item.title, item.body);
+      } catch (_) {
+        await _db.releaseAnnouncement(key);
+      }
     }
   }
 
@@ -138,7 +175,7 @@ class AnnouncementService {
       if (decoded is List) ids.addAll(decoded.whereType<String>());
     } catch (_) {}
     ids.add(id);
-    await _db.setSyncValue(_dismissedKey, jsonEncode(ids.take(200).toList()));
+    await _db.setSyncValue(_dismissedKey, jsonEncode(ids.toList().reversed.take(200).toList()));
   }
 
   Future<List<Announcement>> _activeAndUndismissed(

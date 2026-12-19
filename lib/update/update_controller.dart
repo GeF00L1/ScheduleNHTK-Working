@@ -289,7 +289,7 @@ class UpdateController extends StateNotifier<UpdateState> {
       if (!mounted) return;
       state = state.copyWith(
         phase: UpdatePhase.error,
-        downloadedApkPath: apkPath,
+        clearDownloadedPath: e.missingFile,
         errorMessage: e.message,
       );
     }

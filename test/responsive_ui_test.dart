@@ -229,6 +229,8 @@ void main() {
       expect(find.text('Обновление приложения'), findsNothing);
 
       // Проверяем открытие и закрытие диалогового окна деталей пары
+      await tester.ensureVisible(find.text('Физическая и коллоидная химия'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Физическая и коллоидная химия'));
       await tester.pumpAndSettle();
       expect(find.text('Пара № 2'), findsOneWidget);

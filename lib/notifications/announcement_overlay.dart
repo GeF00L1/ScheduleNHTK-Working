@@ -38,12 +38,28 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
     if (state == AppLifecycleState.resumed) _refresh();
   }
 
-  Future<void> _refresh() async {
+  bool _running = false;
+  bool _pendingForce = false;
+
+  Future<void> _refresh({bool force = false}) async {
+    if (_running) {
+      _pendingForce |= force;
+      return;
+    }
+    _running = true;
     try {
-      final items = await ref.read(announcementServiceProvider).refresh();
+      final service = ref.read(announcementServiceProvider);
+      final items = await service.refresh(force: force);
       if (mounted) setState(() => _items = items);
+      await service.notifyNew(items);
     } catch (_) {
       // Сетевые и хранилищные ошибки не должны мешать расписанию.
+    } finally {
+      _running = false;
+      if (_pendingForce && mounted) {
+        _pendingForce = false;
+        unawaited(_refresh(force: true));
+      }
     }
   }
 
@@ -54,6 +70,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(announcementRefreshProvider, (_, __) => _refresh(force: true));
     if (_items.isEmpty) return const SizedBox.shrink();
     final colorScheme = Theme.of(context).colorScheme;
     return Positioned(
@@ -65,8 +82,11 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 580),
-            child: Column(
+            constraints: BoxConstraints(
+              maxWidth: 580,
+              maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+            ),
+            child: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final item in _items)
@@ -103,7 +123,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
                     ),
                   ),
               ],
-            ),
+            )),
           ),
         ),
       ),

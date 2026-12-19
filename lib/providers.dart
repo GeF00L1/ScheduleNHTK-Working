@@ -74,6 +74,8 @@ class GroupController extends AsyncNotifier<String?> {
 final notificationServiceProvider =
     Provider<NotificationService>((ref) => NotificationService.instance);
 
+final announcementRefreshProvider = StateProvider<int>((ref) => 0);
+
 final announcementServiceProvider = Provider<AnnouncementService>(
   (ref) => AnnouncementService(ref.watch(dbProvider)),
 );
@@ -161,6 +163,7 @@ class SyncStatusController extends Notifier<SyncUiState> {
 
   Future<SyncOutcome> runSync({bool force = false}) async {
     state = SyncUiState(running: true, lastError: state.lastError);
+    if (force) ref.read(announcementRefreshProvider.notifier).state++;
     final coordinator = ref.read(appCoordinatorProvider);
     final outcome = await coordinator.runSync(force: force);
     final db = ref.read(dbProvider);

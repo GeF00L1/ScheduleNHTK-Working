@@ -228,7 +228,9 @@ class ScheduleParser {
         .map((cell) => cleanText(cell.text).toLowerCase())
         .toList();
     int column(RegExp pattern) => labels.indexWhere(pattern.hasMatch);
-    final pairColumn = column(RegExp(r'пара'));
+    final pairColumn = header.querySelectorAll('th, td').indexWhere((cell) =>
+        cleanText(cell.text).toLowerCase().contains('пара') ||
+        cell.querySelector('.пара-заголовок') != null);
     final timeColumn = column(RegExp(r'время'));
     final groupColumn = column(RegExp(r'групп'));
     final subjectColumn = column(RegExp(r'предмет'));

@@ -100,7 +100,7 @@ class SettingsScreen extends ConsumerWidget {
                                     CircularProgressIndicator(strokeWidth: 1.8),
                               )
                             : null,
-                        title: 'Обновить расписание сейчас',
+                        title: 'Обновить расписание и объявления',
                         onTap: syncStatus.running
                             ? null
                             : () => ref
@@ -170,7 +170,7 @@ class SettingsScreen extends ConsumerWidget {
                             ? LucideIcons.bell
                             : LucideIcons.bellOff,
                         title: 'Уведомления',
-                        subtitle: 'Напоминания о парах и изменениях расписания',
+                        subtitle: 'Объявления, напоминания о парах и изменениях расписания',
                         trailing: LinearSwitch(
                           value: settings.notificationsEnabled,
                           onChanged: (v) async {

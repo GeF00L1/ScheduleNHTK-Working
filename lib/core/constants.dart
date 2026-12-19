@@ -16,8 +16,8 @@ class AppConstants {
   static const String scheduleTimezone = 'Asia/Novosibirsk';
 
   /// Текущая встроенная версия приложения (резерв, если PackageManager недоступен).
-  static const String appVersionName = '1.5.1';
-  static const int appBuildNumber = 8;
+  static const String appVersionName = '1.6.0';
+  static const int appBuildNumber = 9;
   static const String appVersion = '$appVersionName+$appBuildNumber';
 
   static const String userAgent = 'NHTK-ScheduleApp/$appVersion';

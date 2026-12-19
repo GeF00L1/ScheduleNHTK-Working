@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'teachers_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -159,6 +160,12 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
           automaticallyImplyLeading: false,
           title: Text(widget.fromSettings ? 'Смена группы' : 'Выбор группы'),
           actions: [
+            IconButton(
+              tooltip: 'Преподаватели',
+              icon: const Icon(Icons.school_outlined),
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute<void>(builder: (_) => const TeachersScreen())),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: IconButton(

@@ -13,20 +13,20 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
-  Future<void> init() async {
+  Future<void> init({bool requestPermissions = true}) async {
     if (_initialized) return;
     ensureTimezones();
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosInit = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestSoundPermission: true,
+    final iosInit = DarwinInitializationSettings(
+      requestAlertPermission: requestPermissions,
+      requestSoundPermission: requestPermissions,
       requestBadgePermission: false,
     );
     await _plugin.initialize(
-      const InitializationSettings(android: androidInit, iOS: iosInit),
+      InitializationSettings(android: androidInit, iOS: iosInit),
     );
     _initialized = true;
-    await _requestPermissions();
+    if (requestPermissions) await _requestPermissions();
   }
 
   Future<void> _requestPermissions() async {
@@ -60,7 +60,10 @@ class NotificationService {
     required int remindMinutesBefore,
     required int nowMs,
   }) async {
-    await _plugin.cancelAll();
+    // Keep delivered announcements visible when the timetable changes.
+    for (final request in await _plugin.pendingNotificationRequests()) {
+      await _plugin.cancel(request.id);
+    }
     final nowTz = collegeTime(nowMs);
 
     for (final lesson in upcoming) {
@@ -103,6 +106,16 @@ class NotificationService {
         }
       }
     }
+  }
+
+  Future<void> showAnnouncement(int id, String title, String body) async {
+    await init(requestPermissions: false);
+    await _plugin.show(id, title, body, NotificationDetails(
+      android: AndroidNotificationDetails('announcements', 'Объявления',
+        importance: Importance.high, priority: Priority.high,
+        styleInformation: BigTextStyleInformation(body)),
+      iOS: const DarwinNotificationDetails(),
+    ));
   }
 
   /// Показать сообщение об изменении расписания.

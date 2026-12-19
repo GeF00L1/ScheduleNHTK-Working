@@ -20,6 +20,7 @@ class InstallService extends UpdateService {
   bool allowed = false;
   bool failSettings = false;
   bool failInstall = false;
+  bool missing = false;
   int downloads = 0;
   int settingsOpened = 0;
   int installs = 0;
@@ -51,6 +52,7 @@ class InstallService extends UpdateService {
   @override
   Future<void> installApk(String apkPath) async {
     installs++;
+    if (missing) throw const UpdateServiceException('Нет файла', missingFile: true);
     if (failInstall) throw const UpdateServiceException('APK подписан другим ключом');
     if (installGate != null) await installGate!.future;
   }
@@ -58,6 +60,31 @@ class InstallService extends UpdateService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Повторная загрузка после очистки кеша Android', () async {
+    final service = InstallService()..allowed = true..missing = true;
+    final controller = UpdateController(service);
+    addTearDown(controller.dispose);
+    await controller.checkForUpdate();
+    await controller.startUpdate();
+    expect(controller.state.downloadedApkPath, isNull);
+    service.missing = false;
+    await controller.startUpdate();
+    expect(service.downloads, 2);
+    expect(service.installs, 2);
+  });
+
+  test('Для одного APK сохраняется резервный адрес из main', () {
+    const release = InstallService.release;
+    const mirror = AppReleaseInfo(
+      version: AppVersion(major: 1, minor: 6, patch: 0, buildNumber: 8),
+      fileName: 'update.apk',
+      downloadUrl: 'raw', htmlUrl: 'main', apiRawDownloadUrl: 'api',
+    );
+    final selected = UpdateService.selectNewestRelease([release, mirror])!;
+    expect(selected.downloadUrl, release.downloadUrl);
+    expect(selected.apiRawDownloadUrl, 'api');
+  });
 
   test('ошибка настроек видна, APK сохраняется для повторной установки', () async {
     final service = InstallService()..failSettings = true;

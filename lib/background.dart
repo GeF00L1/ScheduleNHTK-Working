@@ -6,6 +6,7 @@ import 'package:workmanager/workmanager.dart';
 import 'core/tz.dart';
 import 'notifications/notification_service.dart';
 import 'providers.dart';
+import 'notifications/announcement_service.dart';
 import 'storage/schedule_repository.dart';
 import 'storage/settings.dart';
 import 'storage/sync_service.dart';
@@ -30,6 +31,13 @@ void callbackDispatcher() {
         settingsService: SettingsService(),
         notifications: NotificationService.instance,
       );
+      try {
+        await NotificationService.instance.init(requestPermissions: false);
+        final announcements = AnnouncementService(db);
+        await announcements.notifyNew(await announcements.refresh());
+      } catch (_) {
+        // Отказ в уведомлениях не должен прерывать загрузку расписания.
+      }
       await coordinator.runSync(fromBackground: true);
       return true;
     } catch (_) {

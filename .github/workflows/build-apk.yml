@@ -6,6 +6,7 @@ on:
       - 'apk/**'
       - 'ipa/**'
       - 'README.md'
+      - 'notifications.json'
   workflow_dispatch:
 
 permissions:
@@ -14,6 +15,8 @@ permissions:
 jobs:
   build-apk:
     name: Build Android APK
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -71,16 +74,25 @@ jobs:
 
       # Do not publish APKs signed by a different, ephemeral runner debug key.
       - name: Configure stable Android signing
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: python3 scripts/configure_android_signing.py
+        run: |
+          if [[ -z "$KEYSTORE_BASE64$STORE_PASSWORD$KEY_ALIAS$KEY_PASSWORD" ]]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Building an unsigned artifact for offline signing. Automatic publication disabled."
+          else
+            python3 scripts/configure_android_signing.py
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build release APK
         env:
-          NHTK_REQUIRE_RELEASE_SIGNING: "true"
+          NHTK_REQUIRE_RELEASE_SIGNING: ${{ steps.signing.outputs.signed }}
+          NHTK_UNSIGNED_BUILD: ${{ steps.signing.outputs.signed == 'false' }}
         shell: bash
         run: |
           set +e
@@ -94,7 +106,37 @@ jobs:
           fi
           exit $CODE
 
+      - name: Collect APK for offline signing
+        if: steps.signing.outputs.signed == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-android
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Verify Android update compatibility
+        if: steps.signing.outputs.signed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          new=build/app/outputs/flutter-apk/app-release.apk
+          certs() {
+            "$tools" verify --print-certs "$1" | grep '^Signer #[0-9]* certificate SHA-256 digest:' | sort
+          }
+          incoming=$(certs "$new")
+          for previous in apk/*.apk; do
+            [[ -f "$previous" ]] || continue
+            installed=$(certs "$previous")
+            if [[ "$incoming" != "$installed" ]]; then
+              echo "::error::Подпись APK отличается от $previous. Проверьте ключ релиза."
+              exit 1
+            fi
+          done
+
       - name: Upload release APK artifact
+        if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
@@ -190,7 +232,7 @@ jobs:
   publish:
     name: Save APK & IPA and Publish Release
     needs: [build-apk, build-ios]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.build-apk.outputs.signed == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
