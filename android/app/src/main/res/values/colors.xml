@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="nhtk_launch_bg">#08090A</color>
-    <color name="nhtk_widget_bg">#FFFFFF</color>
+    <color name="nhtk_widget_bg">#EFFFFFFF</color>
     <color name="nhtk_widget_border">#E4E6EB</color>
     <color name="nhtk_widget_text_primary">#191C24</color>
     <color name="nhtk_widget_text_secondary">#656B7A</color>

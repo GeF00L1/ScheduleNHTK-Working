@@ -150,10 +150,7 @@ abstract class ListWidgetProviderBase : AppWidgetProvider() {
             metrics = metrics
         )
 
-        views.setTextViewText(
-            headerId,
-            WidgetViews.headerTitle(mode, snapshot, compact = metrics.isCompactWidth)
-        )
+        WidgetViews.bindListHeader(views, headerId, mode, snapshot, metrics.isCompactWidth)
         views.setTextViewText(
             emptyId,
             if (snapshot == null) "Нет данных · откройте приложение" else "Занятий нет"

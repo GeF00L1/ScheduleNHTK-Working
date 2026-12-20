@@ -113,77 +113,29 @@ object WidgetViews {
         countdownId: Int,
         chronoId: Int
     ) {
-        val padH: Int
-        val padV: Int
-        val labelSp: Float
-        val subjectSp: Float
-        val timeSp: Float
-        val roomSp: Float
-        val teacherSp: Float
-        val countdownSp: Float
-        val chronoSp: Float
-
-        when {
-            metrics.isCompactHeight -> {
-                padH = 10
-                padV = if (metrics.heightDp < 95) 4 else 9
-                labelSp = 11f
-                subjectSp = 14f
-                timeSp = 11.5f
-                roomSp = 11f
-                teacherSp = 11f
-                countdownSp = 11f
-                chronoSp = 11f
-            }
-            metrics.isCompactWidth -> {
-                padH = 11
-                padV = 11
-                labelSp = 12.5f
-                subjectSp = 17f
-                timeSp = 14.5f
-                roomSp = 13.5f
-                teacherSp = 13f
-                countdownSp = 13.5f
-                chronoSp = 13f
-            }
-            metrics.isExtraWide -> {
-                padH = 18
-                padV = 16
-                labelSp = 16f
-                subjectSp = 23f
-                timeSp = 18.5f
-                roomSp = 17f
-                teacherSp = 16f
-                countdownSp = 17.5f
-                chronoSp = 16.5f
-            }
-            metrics.isWideWidth -> {
-                padH = 16
-                padV = 14
-                labelSp = 15f
-                subjectSp = 21f
-                timeSp = 17.5f
-                roomSp = 16f
-                teacherSp = 15f
-                countdownSp = 16f
-                chronoSp = 15f
-            }
-            else -> {
-                padH = 14
-                padV = 13
-                labelSp = 14f
-                subjectSp = 19.5f
-                timeSp = 16f
-                roomSp = 15f
-                teacherSp = 14f
-                countdownSp = 15f
-                chronoSp = 14f
-            }
+        val short = metrics.heightDp < 145
+        val narrow = metrics.isCompactWidth
+        val padH = if (narrow) 11 else if (metrics.isWideWidth) 17 else 14
+        val padV = when {
+            metrics.heightDp < 95 -> 3
+            short -> 8
+            else -> 13
         }
-
+        val labelSp = if (short) 11f else if (narrow) 12f else 13f
+        val subjectSp = when {
+            metrics.isCompactHeight -> 14f
+            narrow || short -> 16f
+            metrics.isExtraWide -> 20f
+            else -> 18f
+        }
+        val timeSp = if (short) 12f else if (narrow) 13f else 14f
+        val roomSp = if (narrow) 12f else 13f
+        val teacherSp = roomSp
+        val countdownSp = if (short || narrow) 11f else 13f
+        val chronoSp = countdownSp
         val subjectMaxLines = when {
-            metrics.heightDp < 145 -> 1
-            metrics.isTallHeight -> 3
+            metrics.heightDp < 130 -> 1
+            metrics.heightDp >= 240 -> 3
             else -> 2
         }
 
@@ -345,6 +297,7 @@ object WidgetViews {
         rv.setOnClickPendingIntent(rootId, openAppIntent(context))
 
         if (snapshot == null) {
+            rv.setViewVisibility(R.id.widget_badge, View.GONE)
             rv.setTextViewText(labelId, if (isCurrentWidget) "Текущая пара" else "Расписание НХТК")
             rv.setTextViewText(subjectId, "Нет данных")
             setTextOrGone(rv, timeId, "Откройте приложение для синхронизации")
@@ -354,11 +307,8 @@ object WidgetViews {
             return
         }
 
-        val groupSuffix = if (!metrics.isCompactWidth && snapshot.group != null) {
-            " · ${snapshot.group}"
-        } else {
-            ""
-        }
+        setTextOrGone(rv, R.id.widget_badge, snapshot.group.orEmpty(),
+            forceHide = metrics.widthDp < 260 || metrics.isCompactHeight)
 
         val status = snapshot.resolveStatus(now)
         val showChrono = !metrics.isCompactWidth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
@@ -366,7 +316,7 @@ object WidgetViews {
         when (status.phase) {
             WDayPhase.IN_LESSON -> {
                 val lesson = status.currentLesson!!
-                rv.setTextViewText(labelId, "Идёт пара$groupSuffix")
+                rv.setTextViewText(labelId, "Идёт пара")
                 rv.setTextViewText(subjectId, lesson.subject)
                 bindLessonDetails(rv, lesson, metrics, timeId, roomId, teacherId)
 
@@ -395,7 +345,7 @@ object WidgetViews {
                 val breakRange = "${WidgetText.hhmm(prev.endMs)}–${WidgetText.hhmm(next.startMs)}"
                 rv.setTextViewText(
                     labelId,
-                    if (metrics.isCompactWidth) "Сейчас перемена" else "Перемена ($breakRange)$groupSuffix"
+                    if (metrics.isCompactWidth) "Сейчас перемена" else "Перемена ($breakRange)"
                 )
                 rv.setTextViewText(subjectId, "Далее: ${next.subject}")
                 bindLessonDetails(rv, next, metrics, timeId, roomId, teacherId)
@@ -423,7 +373,7 @@ object WidgetViews {
                 val next = status.nextLesson!!
                 rv.setTextViewText(
                     labelId,
-                    if (isCurrentWidget) "Ближайшая пара$groupSuffix" else "Следующая пара$groupSuffix"
+                    if (isCurrentWidget) "Ближайшая пара" else "Следующая пара"
                 )
                 rv.setTextViewText(subjectId, next.subject)
                 bindLessonDetails(rv, next, metrics, timeId, roomId, teacherId)
@@ -455,7 +405,7 @@ object WidgetViews {
                 ).apply { timeZone = WidgetText.collegeTz }
                 val dateLabel = dayFmt.format(Date(next.startMs))
 
-                rv.setTextViewText(labelId, "Следующая · $dateLabel$groupSuffix")
+                rv.setTextViewText(labelId, "Следующая · $dateLabel")
                 rv.setTextViewText(subjectId, next.subject)
                 bindLessonDetails(rv, next, metrics, timeId, roomId, teacherId)
 
@@ -475,7 +425,7 @@ object WidgetViews {
             WDayPhase.NONE -> {
                 rv.setTextViewText(
                     labelId,
-                    if (isCurrentWidget) "Текущая пара$groupSuffix" else "Расписание НХТК$groupSuffix"
+                    if (isCurrentWidget) "Текущая пара" else "Расписание НХТК"
                 )
                 rv.setTextViewText(subjectId, "Занятий больше нет")
                 setTextOrGone(rv, timeId, "На сегодня пар не запланировано")
@@ -500,7 +450,7 @@ object WidgetViews {
             ""
         }
         val room = lesson.rooms.joinToString(", ")
-        if (metrics.heightDp < 180 && room.isNotEmpty()) {
+        if (metrics.heightDp < 182 && room.isNotEmpty()) {
             setTextOrGone(rv, timeId, "$pairPrefix${WidgetText.timeRange(lesson)} · ауд. $room")
             setTextOrGone(rv, roomId, "")
         } else {
@@ -508,7 +458,7 @@ object WidgetViews {
             setTextOrGone(rv, roomId, if (room.isNotEmpty()) "Ауд. $room" else "")
         }
         val teacher = lesson.teachers.joinToString(", ")
-        setTextOrGone(rv, teacherId, teacher, forceHide = metrics.heightDp < 180)
+        setTextOrGone(rv, teacherId, teacher, forceHide = metrics.heightDp < 160)
     }
 
     /** Адаптация размеров заголовка и отступов контейнера спискового виджета. */
@@ -544,26 +494,28 @@ object WidgetViews {
     }
 
     /** Заголовок для списковых виджетов с отображением активного таймера пары/перемены. */
-    fun headerTitle(
+    fun bindListHeader(
+        rv: RemoteViews,
+        headerId: Int,
         mode: String,
         snapshot: WSnapshot?,
         compact: Boolean = false
-    ): String {
+    ) {
         val now = System.currentTimeMillis()
         val status = snapshot?.resolveStatus(now)
-        val timerSuffix = when (status?.phase) {
+        val badge = when (status?.phase) {
             WDayPhase.IN_LESSON -> {
                 val left = WidgetText.durationHm(status.currentLesson!!.endMs - now)
-                " · конец через $left"
+                "До конца $left"
             }
             WDayPhase.ON_BREAK -> {
                 val left = WidgetText.durationHm(status.nextLesson!!.startMs - now)
-                " · перемена $left"
+                "Перемена $left"
             }
-            else -> if (!compact && snapshot?.group != null) " · ${snapshot.group}" else ""
+            else -> if (!compact) snapshot?.group.orEmpty() else ""
         }
 
-        return when (mode) {
+        val title = when (mode) {
             ListModes.TODAY -> {
                 val pattern = if (compact || status?.phase == WDayPhase.IN_LESSON || status?.phase == WDayPhase.ON_BREAK) {
                     "EEE, d MMM"
@@ -574,10 +526,12 @@ object WidgetViews {
                     timeZone = WidgetText.collegeTz
                 }
                 val dateText = fmt.format(Date(now)).replaceFirstChar { it.uppercase(Locale("ru")) }
-                "$dateText$timerSuffix"
+                dateText
             }
-            else -> if (compact) "Ближайшие$timerSuffix" else "Ближайшие занятия$timerSuffix"
+            else -> if (compact || badge.isNotEmpty()) "Ближайшие" else "Ближайшие занятия"
         }
+        rv.setTextViewText(headerId, if (compact && badge.isNotEmpty()) "$title · $badge" else title)
+        setTextOrGone(rv, R.id.widget_badge, badge, forceHide = compact)
     }
 }
 

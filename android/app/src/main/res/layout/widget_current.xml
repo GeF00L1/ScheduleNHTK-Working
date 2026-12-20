@@ -7,18 +7,45 @@
     android:background="@drawable/widget_bg"
     android:padding="14dp">
 
-    <TextView
-        android:id="@+id/wc_label"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:includeFontPadding="false"
-        android:textColor="@color/nhtk_widget_accent"
-        android:textSize="14sp"
-        android:fontFamily="@font/manrope_bold"
-        android:textStyle="bold"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:text="@string/widget_current_label" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/wc_label"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:textColor="@color/nhtk_widget_accent"
+            android:textSize="14sp"
+            android:fontFamily="@font/manrope_bold"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/widget_current_label" />
+
+        <TextView
+            android:id="@+id/widget_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_pill"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:includeFontPadding="false"
+            android:textColor="@color/nhtk_widget_accent"
+            android:textSize="11sp"
+            android:fontFamily="@font/manrope_bold"
+            android:maxWidth="130dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/wc_subject"
@@ -36,7 +63,16 @@
         android:text="@string/widget_no_data" />
 
     <TextView
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:importantForAccessibility="no" />
+
+    <TextView
         android:id="@+id/wc_time"
+        android:drawableStart="@drawable/widget_time"
+        android:drawablePadding="5dp"
+        android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
@@ -50,6 +86,9 @@
 
     <TextView
         android:id="@+id/wc_room"
+        android:drawableStart="@drawable/widget_room"
+        android:drawablePadding="5dp"
+        android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
@@ -61,6 +100,9 @@
 
     <TextView
         android:id="@+id/wc_teacher"
+        android:drawableStart="@drawable/widget_teacher"
+        android:drawablePadding="5dp"
+        android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
@@ -70,9 +112,15 @@
         android:maxLines="1"
         android:ellipsize="end" />
 
+    <TextView
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:importantForAccessibility="no" />
+
     <LinearLayout
         android:id="@+id/wc_timer_row"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:orientation="horizontal"
@@ -85,15 +133,14 @@
 
         <TextView
             android:id="@+id/wc_countdown"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:includeFontPadding="false"
             android:textColor="@color/nhtk_widget_accent"
             android:textSize="15.5sp"
             android:fontFamily="@font/manrope_bold"
             android:textStyle="bold"
-            android:maxLines="2"
+            android:maxLines="1"
             android:ellipsize="end" />
 
         <Chronometer
