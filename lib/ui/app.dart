@@ -191,7 +191,7 @@ class _NavItemSpec {
 const List<_NavItemSpec> _kNavItems = [
   _NavItemSpec(icon: LucideIcons.calendar, label: 'Расписание'),
   _NavItemSpec(icon: LucideIcons.refreshCw, label: 'Изменения'),
-  _NavItemSpec(icon: Icons.school_outlined, label: 'Педагоги'),
+  _NavItemSpec(icon: LucideIcons.graduationCap, label: 'Педагоги'),
   _NavItemSpec(icon: LucideIcons.slidersHorizontal, label: 'Настройки'),
 ];
 

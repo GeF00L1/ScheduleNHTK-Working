@@ -139,6 +139,7 @@ class LessonCard extends StatelessWidget {
                     ),
                   ),
                   if (lesson.roomsText.isNotEmpty ||
+                      (lesson.groupName?.isNotEmpty ?? false) ||
                       lesson.teachersText.isNotEmpty ||
                       lesson.markers.isNotEmpty) ...[
                     const SizedBox(height: 6),
@@ -151,6 +152,11 @@ class LessonCard extends StatelessWidget {
                           _MetaInline(
                             icon: LucideIcons.doorOpen,
                             text: lesson.roomsText,
+                          ),
+                        if (lesson.groupName?.isNotEmpty ?? false)
+                          _MetaInline(
+                            icon: LucideIcons.users,
+                            text: 'Группа ${lesson.groupName}',
                           ),
                         if (lesson.teachersText.isNotEmpty)
                           _MetaInline(

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/tz.dart';
 import '../../providers.dart';
 import '../../schedule/models.dart';
 import '../../schedule/schedule_parser.dart';
-import '../responsive.dart';
+import '../lucide_icons.dart';
+import '../widgets/schedule_picker.dart';
+import 'schedule_screen.dart';
 
 final _teachers = FutureProvider.autoDispose((ref) async {
   final response =
@@ -29,115 +30,99 @@ final _classes =
   return lessons.toList()..sort((a, b) => a.startMs.compareTo(b.startMs));
 });
 
-class TeachersScreen extends ConsumerStatefulWidget {
-  const TeachersScreen({super.key, this.teacher});
-  final TeacherRef? teacher;
+class TeachersScreen extends ConsumerWidget {
+  const TeachersScreen({super.key});
 
   @override
-  ConsumerState<TeachersScreen> createState() => _TeachersScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final teachers = ref.watch(_teachers);
+    void reload() => ref.invalidate(_teachers);
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? IconButton(
+                tooltip: 'Назад',
+                icon: const Icon(LucideIcons.chevronLeft, size: 17),
+                onPressed: () => Navigator.of(context).maybePop(),
+              )
+            : null,
+        title: const Text('Преподаватели'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              tooltip: 'Обновить список',
+              onPressed: teachers.isLoading ? null : reload,
+              icon: const Icon(LucideIcons.refreshCw, size: 15.5),
+            ),
+          ),
+        ],
+      ),
+      body: SchedulePicker<TeacherRef>(
+        entries: teachers.valueOrNull ?? const [],
+        label: (teacher) => teacher.name,
+        title: 'Педагоги',
+        hint: 'Поиск по фамилии…',
+        icon: LucideIcons.user,
+        loading: teachers.isLoading,
+        retry: reload,
+        error: teachers.hasError
+            ? 'Не удалось загрузить список преподавателей.'
+            : null,
+        onSelected: (teacher) => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => _TeacherSchedule(teacher)),
+        ),
+      ),
+    );
+  }
 }
 
-class _TeachersScreenState extends ConsumerState<TeachersScreen> {
-  String query = '';
+class _TeacherSchedule extends ConsumerWidget {
+  const _TeacherSchedule(this.teacher);
+  final TeacherRef teacher;
 
   @override
-  Widget build(BuildContext context) {
-    final teacher = widget.teacher;
-    void reload() {
-      if (teacher == null) {
-        ref.invalidate(_teachers);
-      } else {
-        ref.invalidate(_classes(teacher.link!));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = _classes(teacher.link!);
+    final result = ref.watch(provider);
+    Future<void> refresh() async {
+      try {
+        ref.invalidate(provider);
+        await ref.read(provider.future);
+      } catch (_) {
+        if (context.mounted && result.hasValue) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Не удалось обновить расписание преподавателя.'),
+          ));
+        }
       }
     }
 
-    Widget loading() => const Center(child: CircularProgressIndicator());
-    Widget error(Object e, StackTrace stack) => Center(
-        child: TextButton(
-            onPressed: reload,
-            child: const Text('Не удалось загрузить данные. Повторить')));
+    final lessons = result.valueOrNull;
+    if (lessons != null) {
+      return ScheduleScreen(
+        teacher: TeacherTimetable(teacher.name, lessons, refresh),
+      );
+    }
     return Scaffold(
-      appBar: AppBar(title: Text(teacher?.name ?? 'Преподаватели'), actions: [
-        IconButton(
-            onPressed: reload,
-            tooltip: 'Обновить',
-            icon: const Icon(Icons.refresh)),
-      ]),
-      body: ResponsiveBody(
-          maxWidth: 820,
-          child: teacher == null
-              ? ref.watch(_teachers).when(
-                  loading: loading,
-                  error: error,
-                  data: (teachers) {
-                    final filtered = teachers
-                        .where((t) => t.name.toLowerCase().contains(query))
-                        .toList();
-                    return Column(children: [
-                      Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: TextField(
-                            decoration: const InputDecoration(
-                                prefixIcon: Icon(Icons.search),
-                                hintText: 'Фамилия преподавателя'),
-                            onChanged: (value) => setState(
-                                () => query = value.trim().toLowerCase()),
-                          )),
-                      Expanded(
-                          child: filtered.isEmpty
-                              ? const Center(child: Text('Никого не нашли'))
-                              : ListView.builder(
-                                  itemCount: filtered.length,
-                                  itemBuilder: (context, i) => ListTile(
-                                      title: Text(filtered[i].name),
-                                      trailing: const Icon(Icons.chevron_right),
-                                      onTap: () => Navigator.push(
-                                          context,
-                                          MaterialPageRoute<void>(
-                                              builder: (_) => TeachersScreen(
-                                                  teacher: filtered[i])))),
-                                ))
-                    ]);
-                  })
-              : ref.watch(_classes(teacher.link!)).when(
-                  loading: loading,
-                  error: error,
-                  data: (lessons) {
-                    if (lessons.isEmpty)
-                      return const Center(child: Text('Пары не опубликованы'));
-                    return ListView.builder(
-                        itemCount: lessons.length,
-                        itemBuilder: (context, i) {
-                          final lesson = lessons[i];
-                          final room = lesson.roomsText;
-                          return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (i == 0 ||
-                                    lessons[i - 1].dayKey != lesson.dayKey)
-                                  Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                          16, 18, 16, 6),
-                                      child: Text(
-                                          formatDateCollege(lesson.startMs),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium)),
-                                ListTile(
-                                  title: Text([
-                                    if (lesson.pairNo != null)
-                                      '${lesson.pairNo} пара',
-                                    lesson.timeLabel()
-                                  ].join(' · ')),
-                                  subtitle: Text([
-                                    '${lesson.subject} ${lesson.markers.join(' ')}'
-                                        .trim(),
-                                    'Группа ${lesson.groupName} · ${room.isEmpty ? "Аудитория не указана" : "Ауд. $room"}'
-                                  ].join('\n')),
-                                )
-                              ]);
-                        });
-                  })),
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Назад',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(LucideIcons.chevronLeft, size: 17),
+        ),
+        title: Text(teacher.name),
+      ),
+      body: result.hasError
+          ? ScheduleLoadError(
+              message: 'Не удалось загрузить расписание преподавателя.',
+              retry: refresh,
+            )
+          : const Center(
+              child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 1.8))),
     );
   }
 }

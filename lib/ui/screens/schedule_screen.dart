@@ -19,16 +19,38 @@ import '../widgets/break_indicator.dart';
 import '../widgets/lesson_details.dart';
 import '../widgets/linear_ui.dart';
 
-/// Ключ выбранного дня (yyyy-MM-dd).
-final selectedDayKeyProvider =
-    StateProvider<String>((ref) => dayKeyOf(nowInCollegeTzMs()));
+/// Группы загружаются из локальной базы. В расписании преподавателя
+/// все опубликованные даты и группы уже есть на одной странице колледжа.
+class TeacherTimetable {
+  TeacherTimetable(this.name, this.lessons, this.refresh);
 
-/// Ключ понедельника выбранной недели.
-final selectedWeekKeyProvider =
-    StateProvider<String>((ref) => weekStartKeyOf(nowInCollegeTzMs()));
+  final String name;
+  final List<Lesson> lessons;
+  final RefreshCallback refresh;
+  late final _byDay = _index();
+  Map<String, List<Lesson>> _index() {
+    final byDay = <String, List<Lesson>>{};
+    for (final lesson in lessons) {
+      (byDay[lesson.dayKey] ??= []).add(lesson);
+    }
+    return byDay;
+  }
+
+  Iterable<String> get days => _byDay.keys;
+
+  String firstDay(String today) =>
+      days.firstWhere((day) => day.compareTo(today) >= 0,
+          orElse: () => days.isEmpty ? today : days.last);
+
+  List<Lesson> range(String start, int count) => [
+        for (var i = 0; i < count; i++) ...?_byDay[dayKeyPlus(start, i)],
+      ];
+}
 
 class ScheduleScreen extends ConsumerStatefulWidget {
-  const ScheduleScreen({super.key});
+  const ScheduleScreen({super.key, this.teacher});
+
+  final TeacherTimetable? teacher;
 
   @override
   ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
@@ -36,6 +58,16 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   bool _weekMode = false;
+  late String selectedDayKey;
+
+  @override
+  void initState() {
+    super.initState();
+    final today = dayKeyOf(nowInCollegeTzMs());
+    selectedDayKey = widget.teacher?.firstDay(today) ?? today;
+  }
+
+  void _selectDay(String key) => setState(() => selectedDayKey = key);
 
   @override
   Widget build(BuildContext context) {
@@ -44,10 +76,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final layout = ScreenLayout.of(context);
     final width = layout.width;
 
-    final selectedDayKey = ref.watch(selectedDayKeyProvider);
-    final selectedWeekKey = _weekMode
-        ? ref.watch(selectedWeekKeyProvider)
-        : weekStartKeyOf(collegeMidnightMsOfDayKey(selectedDayKey));
+    final teacher = widget.teacher;
+    final selectedWeekKey =
+        weekStartKeyOf(collegeMidnightMsOfDayKey(selectedDayKey));
 
     final day = collegeTime(collegeMidnightMsOfDayKey(selectedDayKey));
     final dayLabel =
@@ -60,11 +91,19 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
     final isToday = selectedDayKey == dayKeyOf(nowInCollegeTzMs());
     final isThisWeek = selectedWeekKey == weekStartKeyOf(nowInCollegeTzMs());
-    final iconOnlySegments = width < 390;
+    final iconOnlySegments = width < (teacher == null ? 390 : 450);
 
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        leadingWidth: teacher == null ? null : 40,
+        leading: teacher == null
+            ? null
+            : IconButton(
+                tooltip: 'Назад',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(LucideIcons.chevronLeft, size: 17),
+              ),
         titleSpacing: 0,
         title: Align(
           alignment: Alignment.center,
@@ -73,7 +112,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               maxWidth: ScreenLayout.maxContentWidth,
             ),
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: layout.horizontalMargin),
+              padding:
+                  EdgeInsets.symmetric(horizontal: layout.horizontalMargin),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -88,12 +128,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                     IconButton(
                       tooltip: 'К текущему дню',
                       icon: const Icon(LucideIcons.calendarCheck, size: 15.5),
-                      onPressed: () {
-                        ref.read(selectedDayKeyProvider.notifier).state =
-                            dayKeyOf(nowInCollegeTzMs());
-                        ref.read(selectedWeekKeyProvider.notifier).state =
-                            weekStartKeyOf(nowInCollegeTzMs());
-                      },
+                      onPressed: () => _selectDay(dayKeyOf(nowInCollegeTzMs())),
                     ),
                     const SizedBox(width: 6),
                   ],
@@ -101,7 +136,6 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                     iconOnly: iconOnlySegments,
                     selected: _weekMode,
                     onChanged: (v) {
-                      if (v) ref.read(selectedWeekKeyProvider.notifier).state = selectedWeekKey;
                       setState(() => _weekMode = v);
                     },
                     segments: const [
@@ -129,22 +163,35 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         children: [
           ResponsiveBody(
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: layout.horizontalMargin),
+              padding:
+                  EdgeInsets.symmetric(horizontal: layout.horizontalMargin),
               child: LinearSurface(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(children: [
-                  Expanded(child: Column(
+                  Expanded(
+                      child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('МОЯ ГРУППА', style: theme.textTheme.labelSmall),
-                      Text(ref.watch(selectedGroupProvider).value ?? 'Не выбрана',
-                          style: theme.textTheme.titleLarge),
+                      Text(teacher == null ? 'МОЯ ГРУППА' : 'ПРЕПОДАВАТЕЛЬ',
+                          style: theme.textTheme.labelSmall),
+                      Text(
+                          teacher?.name ??
+                              ref.watch(selectedGroupProvider).value ??
+                              'Не выбрана',
+                          style: teacher == null
+                              ? theme.textTheme.titleLarge
+                              : theme.textTheme.titleMedium),
                     ],
                   )),
                   TextButton(
-                    onPressed: () => Navigator.of(context).push<String>(
-                      MaterialPageRoute(builder: (_) => const GroupPickScreen(fromSettings: true)),
-                    ),
+                    onPressed: teacher != null
+                        ? () => Navigator.of(context).maybePop()
+                        : () => Navigator.of(context).push<String>(
+                              MaterialPageRoute(
+                                  builder: (_) => const GroupPickScreen(
+                                      fromSettings: true)),
+                            ),
                     child: const Text('Сменить'),
                   ),
                 ]),
@@ -152,8 +199,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             ),
           ),
           if (!_weekMode)
-            ResponsiveBody(child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: layout.horizontalMargin, vertical: 12),
+            ResponsiveBody(
+                child: Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: layout.horizontalMargin, vertical: 12),
               child: Row(children: [
                 for (var i = 0; i < 7; i++)
                   Expanded(child: Builder(builder: (context) {
@@ -169,16 +218,43 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                           borderRadius: BorderRadius.circular(16),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => ref.read(selectedDayKeyProvider.notifier).state = key,
+                            onTap: () => _selectDay(key),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               child: Column(children: [
-                                Text(const ['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'][i],
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: selected ? p.background : p.textSecondary)),
+                                Text(
+                                    const [
+                                      'ПН',
+                                      'ВТ',
+                                      'СР',
+                                      'ЧТ',
+                                      'ПТ',
+                                      'СБ',
+                                      'ВС'
+                                    ][i],
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                        color: selected
+                                            ? p.background
+                                            : p.textSecondary)),
                                 const SizedBox(height: 4),
-                                Text('${date.day}', style: theme.textTheme.titleMedium?.copyWith(
-                                  color: selected ? p.background : p.textPrimary)),
+                                Text('${date.day}',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                            color: selected
+                                                ? p.background
+                                                : p.textPrimary)),
+                                if (teacher != null)
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 3),
+                                    width: 4,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: teacher.days.contains(key)
+                                          ? (selected ? p.background : p.accent)
+                                          : Colors.transparent,
+                                    ),
+                                  ),
                               ]),
                             ),
                           ),
@@ -235,8 +311,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           Expanded(
             child: ResponsiveBody(
               child: _weekMode
-                  ? _WeekView(weekKey: selectedWeekKey)
-                  : _DayView(dayKey: selectedDayKey),
+                  ? _WeekView(weekKey: selectedWeekKey, teacher: teacher)
+                  : _DayView(dayKey: selectedDayKey, teacher: teacher),
             ),
           ),
         ],
@@ -244,21 +320,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     );
   }
 
-  void _shift(int days) {
-    if (_weekMode) {
-      final current = ref.read(selectedWeekKeyProvider);
-      ref.read(selectedWeekKeyProvider.notifier).state =
-          dayKeyPlus(current, days);
-      ref.read(selectedDayKeyProvider.notifier).state =
-          dayKeyPlus(current, days);
-    } else {
-      final current = ref.read(selectedDayKeyProvider);
-      final newKey = dayKeyPlus(current, days);
-      ref.read(selectedDayKeyProvider.notifier).state = newKey;
-      ref.read(selectedWeekKeyProvider.notifier).state =
-          weekStartKeyOf(collegeMidnightMsOfDayKey(newKey));
-    }
-  }
+  void _shift(int days) => _selectDay(dayKeyPlus(selectedDayKey, days));
 }
 
 // ---------------------------------------------------------------------------
@@ -266,7 +328,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 // ---------------------------------------------------------------------------
 
 class _DayView extends ConsumerStatefulWidget {
-  const _DayView({required this.dayKey});
+  const _DayView({required this.dayKey, this.teacher});
+
+  final TeacherTimetable? teacher;
 
   final String dayKey;
 
@@ -280,13 +344,17 @@ class _DayViewState extends ConsumerState<_DayView> {
 
   @override
   Widget build(BuildContext context) {
-    final group = ref.watch(selectedGroupProvider).value;
-    if (group == null) {
+    final teacher = widget.teacher;
+    final group =
+        teacher == null ? ref.watch(selectedGroupProvider).value : null;
+    if (teacher == null && group == null) {
       return const Center(child: Text('Группа не выбрана.'));
     }
 
     final nowMs = ref.watch(nowTickerProvider).value ?? nowInCollegeTzMs();
-    final lessonsAsync = ref.watch(dayLessonsProvider((group, widget.dayKey)));
+    final lessonsAsync = teacher == null
+        ? ref.watch(dayLessonsProvider((group!, widget.dayKey)))
+        : AsyncData(teacher.range(widget.dayKey, 1));
 
     return lessonsAsync.when(
       loading: () => const Center(
@@ -304,11 +372,21 @@ class _DayViewState extends ConsumerState<_DayView> {
       ),
       data: (lessons) {
         if (lessons.isEmpty) {
+          if (teacher != null) {
+            return _EmptyDayView(
+              dayKey: widget.dayKey,
+              nowMs: nowMs,
+              teacher: teacher,
+              week: false,
+            );
+          }
           final online = ref.watch(connectivityProvider).value ?? true;
           if (!online) {
-            return const Center(child: Padding(
+            return const Center(
+                child: Padding(
               padding: EdgeInsets.all(24),
-              child: Text('Нет сети. Для этого дня нет сохранённых занятий. Подключитесь к интернету и обновите расписание.',
+              child: Text(
+                  'Нет сети. Для этого дня нет сохранённых занятий. Подключитесь к интернету и обновите расписание.',
                   textAlign: TextAlign.center),
             ));
           }
@@ -317,7 +395,7 @@ class _DayViewState extends ConsumerState<_DayView> {
             nowMs: nowMs,
             archiveLoading: _archiveLoading,
             archiveError: _archiveError,
-            onLoadArchive: () => _loadArchive(group),
+            onLoadArchive: () => _loadArchive(group!),
           );
         }
         final next = _nextLesson(lessons, nowMs);
@@ -333,8 +411,12 @@ class _DayViewState extends ConsumerState<_DayView> {
           onTapLesson: (l) => showLessonDetails(context, l),
         );
         return RefreshIndicator(
-          onRefresh: () =>
-              ref.read(syncStatusProvider.notifier).runSync(force: true),
+          onRefresh: teacher?.refresh ??
+              () async {
+                await ref
+                    .read(syncStatusProvider.notifier)
+                    .runSync(force: true);
+              },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
@@ -342,21 +424,30 @@ class _DayViewState extends ConsumerState<_DayView> {
               if (!online)
                 Padding(
                   padding: EdgeInsets.fromLTRB(margin, 0, margin, 12),
-                  child: const Text('Нет сети · показано сохранённое расписание'),
+                  child:
+                      const Text('Нет сети · показано сохранённое расписание'),
                 ),
               ...dayItems,
               if (showTimer)
                 LinearSurface(
                   margin: EdgeInsets.fromLTRB(margin, 16, margin, 0),
                   padding: const EdgeInsets.all(16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(timer.currentLesson != null ? 'До конца пары' : 'До следующей пары',
-                        style: Theme.of(context).textTheme.bodySmall),
-                    const SizedBox(height: 6),
-                    Text(countdownText(nowMs, target),
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            color: LinearPalette.of(context).accent)),
-                  ]),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                            timer.currentLesson != null
+                                ? 'До конца пары'
+                                : 'До следующей пары',
+                            style: Theme.of(context).textTheme.bodySmall),
+                        const SizedBox(height: 6),
+                        Text(countdownText(nowMs, target),
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(
+                                    color: LinearPalette.of(context).accent)),
+                      ]),
                 ),
             ],
           ),
@@ -423,23 +514,29 @@ class _EmptyDayView extends StatelessWidget {
   const _EmptyDayView({
     required this.dayKey,
     required this.nowMs,
-    required this.archiveLoading,
-    required this.archiveError,
-    required this.onLoadArchive,
+    this.archiveLoading = false,
+    this.archiveError,
+    this.onLoadArchive,
+    this.teacher,
+    this.week = false,
   });
 
   final String dayKey;
   final int nowMs;
   final bool archiveLoading;
   final String? archiveError;
-  final VoidCallback onLoadArchive;
+  final VoidCallback? onLoadArchive;
+  final TeacherTimetable? teacher;
+  final bool week;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = LinearPalette.of(context);
     final t = collegeTime(collegeMidnightMsOfDayKey(dayKey));
-    final isPast = dayKey != dayKeyOf(nowMs) && t.isBefore(collegeTime(nowMs));
+    final isPast = teacher == null &&
+        dayKey != dayKeyOf(nowMs) &&
+        t.isBefore(collegeTime(nowMs));
 
     return Center(
       child: SingleChildScrollView(
@@ -464,15 +561,28 @@ class _EmptyDayView extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  isPast
-                      ? 'Расписание за прошлые недели можно загрузить из архива колледжа.'
-                      : 'В этот день учебных пар не запланировано.',
+                  teacher != null
+                      ? (teacher!.lessons.isEmpty
+                          ? 'Пары преподавателя пока не опубликованы.'
+                          : week
+                              ? 'На этой неделе пар нет.'
+                              : 'На выбранный день пар нет.')
+                      : isPast
+                          ? 'Расписание за прошлые недели можно загрузить из архива колледжа.'
+                          : 'В этот день учебных пар не запланировано.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: p.textSecondary,
                   ),
                 ),
-                if (archiveLoading) ...[
+                if (teacher != null) ...[
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: teacher!.refresh,
+                    icon: const Icon(LucideIcons.refreshCw, size: 14),
+                    label: const Text('Обновить'),
+                  ),
+                ] else if (archiveLoading) ...[
                   const SizedBox(height: 16),
                   const SizedBox(
                     width: 16,
@@ -511,7 +621,9 @@ class _EmptyDayView extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _WeekView extends ConsumerStatefulWidget {
-  const _WeekView({required this.weekKey});
+  const _WeekView({required this.weekKey, this.teacher});
+
+  final TeacherTimetable? teacher;
 
   final String weekKey;
 
@@ -525,8 +637,10 @@ class _WeekViewState extends ConsumerState<_WeekView> {
 
   @override
   Widget build(BuildContext context) {
-    final group = ref.watch(selectedGroupProvider).value;
-    if (group == null) {
+    final teacher = widget.teacher;
+    final group =
+        teacher == null ? ref.watch(selectedGroupProvider).value : null;
+    if (teacher == null && group == null) {
       return const Center(child: Text('Группа не выбрана.'));
     }
 
@@ -535,8 +649,9 @@ class _WeekViewState extends ConsumerState<_WeekView> {
     final marginH = layout.horizontalMargin;
     final nowMs = ref.watch(nowTickerProvider).value ?? nowInCollegeTzMs();
     final todayKey = dayKeyOf(nowMs);
-    final lessonsAsync =
-        ref.watch(weekLessonsProvider((group, widget.weekKey)));
+    final lessonsAsync = teacher == null
+        ? ref.watch(weekLessonsProvider((group!, widget.weekKey)))
+        : AsyncData(teacher.range(widget.weekKey, 7));
 
     return lessonsAsync.when(
       loading: () => const Center(
@@ -546,8 +661,7 @@ class _WeekViewState extends ConsumerState<_WeekView> {
           child: CircularProgressIndicator(strokeWidth: 1.8),
         ),
       ),
-      error: (e, _) =>
-          const Center(child: Text('Ошибка загрузки расписания.')),
+      error: (e, _) => const Center(child: Text('Ошибка загрузки расписания.')),
       data: (lessons) {
         final byDay = <String, List<Lesson>>{};
         for (var i = 0; i < 7; i++) {
@@ -558,18 +672,30 @@ class _WeekViewState extends ConsumerState<_WeekView> {
         }
 
         if (lessons.isEmpty) {
+          if (teacher != null) {
+            return _EmptyDayView(
+              dayKey: widget.weekKey,
+              nowMs: nowMs,
+              teacher: teacher,
+              week: true,
+            );
+          }
           return _EmptyDayView(
             dayKey: widget.weekKey,
             nowMs: nowMs,
             archiveLoading: _archiveLoading,
             archiveError: _archiveError,
-            onLoadArchive: () => _loadArchive(group),
+            onLoadArchive: () => _loadArchive(group!),
           );
         }
 
         return RefreshIndicator(
-          onRefresh: () =>
-              ref.read(syncStatusProvider.notifier).runSync(force: true),
+          onRefresh: teacher?.refresh ??
+              () async {
+                await ref
+                    .read(syncStatusProvider.notifier)
+                    .runSync(force: true);
+              },
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),

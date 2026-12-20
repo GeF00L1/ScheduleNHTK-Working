@@ -88,6 +88,12 @@ class _LessonDetailsBody extends StatelessWidget {
           label: lesson.rooms.length > 1 ? 'Аудитории' : 'Аудитория',
           value: lesson.roomsText,
         ),
+      if (lesson.groupName?.isNotEmpty ?? false)
+        _PropertyRowData(
+          icon: LucideIcons.users,
+          label: 'Группа',
+          value: lesson.groupName!,
+        ),
       if (lesson.teachersText.isNotEmpty)
         _PropertyRowData(
           icon: LucideIcons.user,
