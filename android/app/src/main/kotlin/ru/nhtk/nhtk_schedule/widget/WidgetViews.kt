@@ -26,7 +26,7 @@ data class WidgetMetrics(
     val isWideWidth: Boolean get() = widthDp >= 300
     val isExtraWide: Boolean get() = widthDp >= 420
     val isCompactHeight: Boolean get() = heightDp in 1..115
-    val isTallHeight: Boolean get() = heightDp >= 165
+    val isTallHeight: Boolean get() = heightDp >= 220
 
     /** Категория ширины (0..3) для кеша фабрики списка. */
     val widthBucket: Int
@@ -124,11 +124,22 @@ object WidgetViews {
         val chronoSp: Float
 
         when {
+            metrics.isCompactHeight -> {
+                padH = 10
+                padV = if (metrics.heightDp < 95) 4 else 9
+                labelSp = 11f
+                subjectSp = 14f
+                timeSp = 11.5f
+                roomSp = 11f
+                teacherSp = 11f
+                countdownSp = 11f
+                chronoSp = 11f
+            }
             metrics.isCompactWidth -> {
                 padH = 11
-                padV = if (metrics.isCompactHeight) 9 else 11
+                padV = 11
                 labelSp = 12.5f
-                subjectSp = if (metrics.isCompactHeight) 16f else 17f
+                subjectSp = 17f
                 timeSp = 14.5f
                 roomSp = 13.5f
                 teacherSp = 13f
@@ -148,9 +159,9 @@ object WidgetViews {
             }
             metrics.isWideWidth -> {
                 padH = 16
-                padV = if (metrics.isCompactHeight) 11 else 14
+                padV = 14
                 labelSp = 15f
-                subjectSp = if (metrics.isCompactHeight) 19f else 21f
+                subjectSp = 21f
                 timeSp = 17.5f
                 roomSp = 16f
                 teacherSp = 15f
@@ -159,9 +170,9 @@ object WidgetViews {
             }
             else -> {
                 padH = 14
-                padV = if (metrics.isCompactHeight) 10 else 13
+                padV = 13
                 labelSp = 14f
-                subjectSp = if (metrics.isCompactHeight) 17.5f else 19.5f
+                subjectSp = 19.5f
                 timeSp = 16f
                 roomSp = 15f
                 teacherSp = 14f
@@ -171,8 +182,8 @@ object WidgetViews {
         }
 
         val subjectMaxLines = when {
-            metrics.isCompactHeight -> 2
-            metrics.isTallHeight || metrics.isWideWidth -> 3
+            metrics.heightDp < 145 -> 1
+            metrics.isTallHeight -> 3
             else -> 2
         }
 
@@ -232,7 +243,7 @@ object WidgetViews {
         ) {
             val baseRealtime = SystemClock.elapsedRealtime() + diff
             rv.setChronometerCountDown(chronoId, true)
-            rv.setChronometer(chronoId, baseRealtime, "(%s)", true)
+            rv.setChronometer(chronoId, baseRealtime, null, true)
             rv.setViewVisibility(chronoId, View.VISIBLE)
         } else {
             rv.setChronometer(chronoId, SystemClock.elapsedRealtime(), null, false)
@@ -348,7 +359,7 @@ object WidgetViews {
         }
 
         val status = snapshot.resolveStatus(now)
-        val showChrono = !metrics.isCompactWidth
+        val showChrono = !metrics.isCompactWidth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
 
         when (status.phase) {
             WDayPhase.IN_LESSON -> {
@@ -368,7 +379,7 @@ object WidgetViews {
                     timerRowId = timerRowId,
                     countdownId = countdownId,
                     chronoId = chronoId,
-                    label = timerText,
+                    label = if (showChrono) "До конца" else timerText,
                     targetEpochMs = lesson.endMs,
                     nowMs = now,
                     showLiveChrono = showChrono
@@ -397,7 +408,7 @@ object WidgetViews {
                     timerRowId = timerRowId,
                     countdownId = countdownId,
                     chronoId = chronoId,
-                    label = timerText,
+                    label = if (showChrono) "Перемена" else timerText,
                     targetEpochMs = next.startMs,
                     nowMs = now,
                     showLiveChrono = showChrono
@@ -424,7 +435,7 @@ object WidgetViews {
                     timerRowId = timerRowId,
                     countdownId = countdownId,
                     chronoId = chronoId,
-                    label = timerText,
+                    label = if (showChrono) "До начала" else timerText,
                     targetEpochMs = next.startMs,
                     nowMs = now,
                     showLiveChrono = showChrono
@@ -484,7 +495,7 @@ object WidgetViews {
             ""
         }
         val room = lesson.rooms.joinToString(", ")
-        if (metrics.isCompactHeight && room.isNotEmpty()) {
+        if (metrics.heightDp < 180 && room.isNotEmpty()) {
             setTextOrGone(rv, timeId, "$pairPrefix${WidgetText.timeRange(lesson)} · ауд. $room")
             setTextOrGone(rv, roomId, "")
         } else {
@@ -492,7 +503,7 @@ object WidgetViews {
             setTextOrGone(rv, roomId, if (room.isNotEmpty()) "Ауд. $room" else "")
         }
         val teacher = lesson.teachers.joinToString(", ")
-        setTextOrGone(rv, teacherId, teacher, forceHide = metrics.isCompactHeight)
+        setTextOrGone(rv, teacherId, teacher, forceHide = metrics.heightDp < 180)
     }
 
     /** Адаптация размеров заголовка и отступов контейнера спискового виджета. */

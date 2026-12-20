@@ -73,10 +73,8 @@ struct LessonListView: View {
 
     @Environment(\.widgetFamily) private var family
 
-    private let bgColor = Color(red: 0.031, green: 0.035, blue: 0.039) // #08090A
-    private let secondaryColor = Color(red: 0.541, green: 0.561, blue: 0.596) // #8A8F98
-    private let accentColor = Color(red: 0.369, green: 0.416, blue: 0.824) // #5E6AD2
-    private let amberColor = Color(red: 0.898, green: 0.600, blue: 0.243) // #E5993E
+    @Environment(\.colorScheme) private var scheme
+    private var palette: WidgetPalette { WidgetPalette(dark: scheme == .dark) }
 
     var body: some View {
         let isLarge = family == .systemLarge
@@ -85,14 +83,18 @@ struct LessonListView: View {
             HStack(spacing: 6) {
                 Text(entry.mode == "today" ? todayTitle() : "Ближайшие занятия")
                     .font(.system(size: isLarge ? 16 : 14, weight: .bold))
-                    .foregroundColor(secondaryColor)
+                    .foregroundColor(palette.accent)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let badge = activeTimerBadge() {
                     Text(badge)
                         .font(.system(size: isLarge ? 13.5 : 12.5, weight: .bold))
-                        .foregroundColor(amberColor)
+                        .foregroundColor(palette.accent)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(palette.subtle))
                 }
             }
             .padding(.bottom, 6)
@@ -101,36 +103,45 @@ struct LessonListView: View {
                 Spacer(minLength: 0)
                 Text("Нет данных · откройте приложение")
                     .font(.system(size: 14.5))
-                    .foregroundColor(secondaryColor)
+                    .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                 Spacer(minLength: 0)
             } else if entry.lessons.isEmpty {
                 Spacer(minLength: 0)
                 Text("Занятий нет")
                     .font(.system(size: 16.5, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(.primary)
                     .frame(maxWidth: .infinity, alignment: .center)
                 Spacer(minLength: 0)
             } else {
-                ForEach(Array(entry.lessons.prefix(isLarge ? 6 : 3).enumerated()), id: \.element.id) { _, lesson in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(lessonHeader(lesson))
-                            .font(.system(size: isLarge ? 14 : 13, weight: .bold))
-                            .foregroundColor(accentColor)
+                GeometryReader { bounds in
+                    let count = min(isLarge ? 6 : 3, max(1, Int(bounds.size.height / 34)))
+                    VStack(spacing: 4) {
+                        ForEach(Array(entry.lessons.prefix(count)), id: \.id) { lesson in
+                            let active = lesson.startDate <= entry.date && entry.date < lesson.endDate
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(lessonHeader(lesson))
+                                    .font(.system(size: isLarge ? 13 : 11, weight: .semibold))
+                                    .foregroundColor(palette.accent)
+                                Text(lesson.subject)
+                                    .font(.system(size: isLarge ? 15 : 13, weight: .bold))
+                                    .foregroundColor(.primary)
+                            }
                             .lineLimit(1)
-                        Text(lesson.subject)
-                            .font(.system(size: isLarge ? 16 : 14.5, weight: .semibold))
-                            .foregroundColor(.white)
-                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: bounds.size.height / CGFloat(count) - 4)
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(active ? palette.subtle : palette.elevated))
+                        }
                     }
-                    .padding(.vertical, 3)
                 }
-                Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .nhtkCardPadding(isSmall: false)
-        .nhtkWidgetBackground(bgColor)
+        .nhtkWidgetBackground(palette.surface)
         .widgetURL(URL(string: "nhtk-schedule://open"))
     }
 

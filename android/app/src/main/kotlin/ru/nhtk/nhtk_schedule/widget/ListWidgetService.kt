@@ -110,17 +110,20 @@ class ListWidgetFactory(
         }
 
         val room = lesson.rooms.joinToString(", ")
-        val roomSuffix = if (room.isNotEmpty()) " · ауд. $room" else ""
+        val active = System.currentTimeMillis() in lesson.startMs until lesson.endMs
+        rv.setInt(R.id.il_root, "setBackgroundResource",
+            if (active) R.drawable.widget_active else R.drawable.widget_lesson)
 
         rv.setTextViewText(
             R.id.il_time,
-            "$dayPrefix$pairPrefix${WidgetText.timeRange(lesson)}$roomSuffix"
+            "$dayPrefix$pairPrefix${WidgetText.timeRange(lesson)}"
         )
         rv.setTextViewText(R.id.il_subject, lesson.subject)
 
         val teachers = lesson.teachers.joinToString(", ")
         val marks = lesson.marks.joinToString(", ")
         val secondaryParts = mutableListOf<String>()
+        if (room.isNotEmpty()) secondaryParts.add("Ауд. $room")
         if (marks.isNotEmpty()) secondaryParts.add(marks)
         if (!isCompact && teachers.isNotEmpty()) secondaryParts.add(teachers)
         val secondary = secondaryParts.joinToString(" · ")

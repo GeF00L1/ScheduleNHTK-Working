@@ -1,0 +1,9 @@
+<resources>
+    <color name="nhtk_widget_bg">#1C202B</color>
+    <color name="nhtk_widget_border">#2B303E</color>
+    <color name="nhtk_widget_text_primary">#F5F5FA</color>
+    <color name="nhtk_widget_text_secondary">#A5A7B3</color>
+    <color name="nhtk_widget_accent">#B9C4FF</color>
+    <color name="nhtk_widget_subtle">#2D3B70</color>
+    <color name="nhtk_widget_elevated">#272B38</color>
+</resources>

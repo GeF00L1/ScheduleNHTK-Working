@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="nhtk_launch_bg">#08090A</color>
-    <color name="nhtk_widget_bg">#F208090A</color>
-    <color name="nhtk_widget_border">#222326</color>
-    <color name="nhtk_widget_text_primary">#F7F8F8</color>
-    <color name="nhtk_widget_text_secondary">#8A8F98</color>
-    <color name="nhtk_widget_accent">#5E6AD2</color>
-    <color name="nhtk_widget_amber">#E5993E</color>
+    <color name="nhtk_widget_bg">#FFFFFF</color>
+    <color name="nhtk_widget_border">#E4E6EB</color>
+    <color name="nhtk_widget_text_primary">#191C24</color>
+    <color name="nhtk_widget_text_secondary">#656B7A</color>
+    <color name="nhtk_widget_accent">#4056B4</color>
+    <color name="nhtk_widget_subtle">#DEE3FF</color>
+    <color name="nhtk_widget_elevated">#ECEEF9</color>
 </resources>

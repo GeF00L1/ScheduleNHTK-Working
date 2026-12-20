@@ -208,3 +208,16 @@ struct SharedSnapshot {
         }
     }
 }
+
+/// Цвета системной темы приложения для расширения WidgetKit.
+struct WidgetPalette {
+    let dark: Bool
+    var surface: Color { dark ? Color(white: 0.11) : .white }
+    var elevated: Color { dark ? Color(white: 0.17) : Color(red: 0.95, green: 0.95, blue: 0.97) }
+    var accent: Color {
+        dark ? Color(red: 0.41, green: 0.67, blue: 1) : Color(red: 0, green: 0.36, blue: 0.76)
+    }
+    var subtle: Color {
+        dark ? Color(red: 0.067, green: 0.169, blue: 0.275) : Color(red: 0.863, green: 0.922, blue: 1)
+    }
+}

@@ -68,10 +68,8 @@ struct SingleLessonWidgetView: View {
 
     @Environment(\.widgetFamily) private var family
 
-    private let bgColor = Color(red: 0.031, green: 0.035, blue: 0.039) // #08090A
-    private let secondaryColor = Color(red: 0.541, green: 0.561, blue: 0.596) // #8A8F98
-    private let accentColor = Color(red: 0.369, green: 0.416, blue: 0.824) // #5E6AD2
-    private let amberColor = Color(red: 0.898, green: 0.600, blue: 0.243) // #E5993E
+    @Environment(\.colorScheme) private var scheme
+    private var palette: WidgetPalette { WidgetPalette(dark: scheme == .dark) }
 
     var body: some View {
         let isSmall = family == .systemSmall
@@ -82,13 +80,13 @@ struct SingleLessonWidgetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(isCurrentWidget ? "Текущая пара" : "Расписание НХТК")
                         .font(.system(size: isSmall ? 12.5 : 14, weight: .bold))
-                        .foregroundColor(secondaryColor)
+                        .foregroundColor(.secondary)
                     Text("Нет данных")
                         .font(.system(size: isSmall ? 17 : 20, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(.primary)
                     Text("Откройте приложение для синхронизации")
                         .font(.system(size: isSmall ? 13 : 14.5))
-                        .foregroundColor(secondaryColor)
+                        .foregroundColor(.secondary)
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -100,7 +98,7 @@ struct SingleLessonWidgetView: View {
                         header: "Идёт пара\(groupSuffix)",
                         subject: current.subject,
                         lesson: current,
-                        timerPrefix: isSmall ? "До конца:" : "Конец пары через \(WidgetTimeFormat.durationHm(current.endDate.timeIntervalSince(entry.date)))",
+                        timerPrefix: "До конца",
                         targetDate: current.endDate,
                         showLiveTimer: true,
                         isSmall: isSmall
@@ -112,7 +110,7 @@ struct SingleLessonWidgetView: View {
                         header: isSmall ? "Сейчас перемена" : "Перемена (\(breakRange))\(groupSuffix)",
                         subject: "Далее: \(next.subject)",
                         lesson: next,
-                        timerPrefix: isSmall ? "Перемена:" : "Перемена ещё \(WidgetTimeFormat.durationHm(next.startDate.timeIntervalSince(entry.date)))",
+                        timerPrefix: "Перемена",
                         targetDate: next.startDate,
                         showLiveTimer: true,
                         isSmall: isSmall
@@ -123,7 +121,7 @@ struct SingleLessonWidgetView: View {
                         header: (isCurrentWidget ? "Ближайшая пара" : "Следующая пара") + groupSuffix,
                         subject: next.subject,
                         lesson: next,
-                        timerPrefix: isSmall ? "Через:" : "Начнётся через \(WidgetTimeFormat.durationHm(next.startDate.timeIntervalSince(entry.date)))",
+                        timerPrefix: "До начала",
                         targetDate: next.startDate,
                         showLiveTimer: true,
                         isSmall: isSmall
@@ -144,14 +142,14 @@ struct SingleLessonWidgetView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text((isCurrentWidget ? "Текущая пара" : "Расписание НХТК") + groupSuffix)
                             .font(.system(size: isSmall ? 12.5 : 14, weight: .bold))
-                            .foregroundColor(secondaryColor)
+                            .foregroundColor(.secondary)
                             .lineLimit(1)
                         Text("Занятий больше нет")
                             .font(.system(size: isSmall ? 17 : 20, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(.primary)
                         Text("На сегодня пар не запланировано")
                             .font(.system(size: isSmall ? 13 : 14.5))
-                            .foregroundColor(secondaryColor)
+                            .foregroundColor(.secondary)
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -159,7 +157,7 @@ struct SingleLessonWidgetView: View {
                 }
             }
         }
-        .nhtkWidgetBackground(bgColor)
+        .nhtkWidgetBackground(palette.surface)
         .widgetURL(URL(string: "nhtk-schedule://open"))
     }
 
@@ -174,33 +172,34 @@ struct SingleLessonWidgetView: View {
         isSmall: Bool
     ) -> some View {
         let safeEnd = max(entry.date, targetDate)
-        VStack(alignment: .leading, spacing: isSmall ? 3 : 5) {
+        VStack(alignment: .leading, spacing: isSmall ? 2 : 3) {
             Text(header)
                 .font(.system(size: isSmall ? 12.5 : 14, weight: .bold))
-                .foregroundColor(secondaryColor)
+                .foregroundColor(palette.accent)
                 .lineLimit(1)
 
             Text(subject)
                 .font(.system(size: isSmall ? 15.5 : 18.5, weight: .bold))
-                .foregroundColor(.white)
-                .lineLimit(isSmall ? 2 : 3)
+                .foregroundColor(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
 
             Text(WidgetTimeFormat.timeRange(lesson))
                 .font(.system(size: isSmall ? 13.5 : 15.5, weight: .bold))
-                .foregroundColor(accentColor)
+                .foregroundColor(palette.accent)
                 .lineLimit(1)
 
             if !lesson.rooms.isEmpty {
                 Text("Ауд. " + lesson.rooms.joined(separator: ", "))
                     .font(.system(size: isSmall ? 12.5 : 14.5, weight: .medium))
-                    .foregroundColor(secondaryColor)
+                    .foregroundColor(.secondary)
                     .lineLimit(1)
             }
 
             if !isSmall && !lesson.teachers.isEmpty {
                 Text(lesson.teachers.joined(separator: ", "))
                     .font(.system(size: 13.5))
-                    .foregroundColor(secondaryColor)
+                    .foregroundColor(.secondary)
                     .lineLimit(1)
             }
 
@@ -208,25 +207,30 @@ struct SingleLessonWidgetView: View {
 
             HStack(spacing: 5) {
                 Text(timerPrefix)
-                    .font(.system(size: isSmall ? 13 : 14.5, weight: .bold))
-                    .foregroundColor(amberColor)
+                    .font(.system(size: isSmall ? 11 : 13, weight: .bold))
+                    .foregroundColor(palette.accent)
                     .lineLimit(1)
                 if showLiveTimer && safeEnd > entry.date {
                     if #available(iOSApplicationExtension 16.0, *) {
                         Text(timerInterval: entry.date...safeEnd, countsDown: true)
-                            .font(.system(size: isSmall ? 13 : 14.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(amberColor)
+                            .font(.system(size: isSmall ? 11 : 13, weight: .bold, design: .monospaced))
+                            .foregroundColor(palette.accent)
                             .multilineTextAlignment(.trailing)
                             .lineLimit(1)
                     } else {
                         Text(safeEnd, style: .timer)
-                            .font(.system(size: isSmall ? 13 : 14.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(amberColor)
+                            .font(.system(size: isSmall ? 11 : 13, weight: .bold, design: .monospaced))
+                            .foregroundColor(palette.accent)
                             .multilineTextAlignment(.trailing)
                             .lineLimit(1)
                     }
                 }
             }
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, isSmall ? 6 : 10)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Capsule().fill(palette.subtle))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .nhtkCardPadding(isSmall: isSmall)
