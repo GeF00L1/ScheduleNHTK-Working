@@ -116,7 +116,7 @@ flutter build appbundle --release
 ### Установка APK на телефон (Android)
 **Если уже установлена версия 1.6.1**, сохраните важные данные и настройки перед переходом. Начиная с версии 1.6.2 используется новый ключ подписи, поэтому установка поверх 1.6.1 невозможна. При удалении приложения Android удалит его локальные данные. Можно оставить [прежнюю версию](https://github.com/GeF00L1/ScheduleNHTK-Working/releases/tag/v1.6.1%2B10) и пользоваться [сайтом](https://schedulenhtk.vercel.app/).
 
-1. Для новой установки [скачайте APK 1.6.3 (сборка 12)](https://raw.githubusercontent.com/GeF00L1/ScheduleNHTK-Working/main/apk/app-release-v1.6.3%2B12.apk) и откройте файл на телефоне.
+1. Для новой установки [скачайте APK 1.6.4 (сборка 13)](https://raw.githubusercontent.com/GeF00L1/ScheduleNHTK-Working/main/apk/app-release-v1.6.4%2B13.apk) и откройте файл на телефоне.
 2. Откройте приложение и выберите свою учебную группу — расписание работает без логина и пароля через любой Wi-Fi и мобильные данные.
 3. Добавьте виджет: долгое нажатие на главном экране → «Виджеты» →
    «Расписание НХТК» → выберите один из четырёх виджетов и размер.
@@ -124,7 +124,7 @@ flutter build appbundle --release
 ## Установка и сборка для iOS (iPhone / iPad)
 
 На iPhone и iPad можно [открыть расписание в Safari](https://schedulenhtk.vercel.app/) без установки.
-Для установки приложения с виджетами скачайте [IPA версии 1.6.3, сборка 12](https://github.com/GeF00L1/ScheduleNHTK-Working/raw/refs/heads/main/ipa/app-release-v1.6.3%2B12.ipa). Пакет требует подписи.
+Для установки приложения с виджетами скачайте [IPA версии 1.6.4, сборка 13](https://github.com/GeF00L1/ScheduleNHTK-Working/raw/refs/heads/main/ipa/app-release-v1.6.4%2B13.ipa). Пакет требует подписи.
 
 ### Как установить `.ipa` на iPhone / iPad без платного аккаунта разработчика Apple
 Поскольку пакет собран без платной цифровой подписи App Store (`--no-codesign`), его можно бесплатно установить и подписать своим обычным Apple ID через любую утилиту сайдлоадинга:
