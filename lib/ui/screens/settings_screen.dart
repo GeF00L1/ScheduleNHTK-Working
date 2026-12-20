@@ -348,6 +348,18 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       Divider(height: 1, color: p.divider),
                       _SettingsRow(
+                        icon: LucideIcons.link,
+                        title: 'Telegram-канал',
+                        subtitle: '@schedulenhtk',
+                        trailing: Icon(
+                          LucideIcons.externalLink,
+                          size: 14,
+                          color: p.textTertiary,
+                        ),
+                        onTap: () => _openUrl(context, 'https://t.me/schedulenhtk'),
+                      ),
+                      Divider(height: 1, color: p.divider),
+                      _SettingsRow(
                         icon: LucideIcons.info,
                         title: 'О приложении',
                         subtitle: 'Версия ${AppConstants.appVersionName}',
@@ -472,7 +484,9 @@ class SettingsScreen extends ConsumerWidget {
     final uri = Uri.tryParse(normalizeUrlString(url));
     if (uri == null) return;
     try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      if (await launchUrl(uri, mode: LaunchMode.inAppBrowserView)) return;
+      throw StateError('Cannot open URL');
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
