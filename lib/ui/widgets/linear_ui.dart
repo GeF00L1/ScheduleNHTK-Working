@@ -3,7 +3,7 @@
 /// элегантные выпадающие меню, компактные тумблеры и строгие диалоговые окна.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../lucide_icons.dart';
 import '../theme.dart';

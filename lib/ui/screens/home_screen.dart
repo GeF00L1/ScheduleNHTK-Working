@@ -1,7 +1,7 @@
 /// Главный экран в визуальном языке Linear: компактная шапка, статус текущей пары/перемены и список занятий дня.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/countdown.dart';

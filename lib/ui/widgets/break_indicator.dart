@@ -1,7 +1,7 @@
 /// Компактный индикатор перемены между парами в стиле Linear.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/countdown.dart';
 import '../../core/ru_dates.dart';

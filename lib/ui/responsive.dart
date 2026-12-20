@@ -2,7 +2,7 @@
 /// горизонтальной ориентации, складных экранов и планшетов.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ScreenLayout {
   const ScreenLayout._(this.width);
