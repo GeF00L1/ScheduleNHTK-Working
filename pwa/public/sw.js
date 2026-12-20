@@ -1,6 +1,6 @@
 /* Service Worker для PWA «Расписание НХТК» (v1.5.0+7) */
 const SW_VERSION = '1.5.0+7';
-const SHELL_CACHE = `nhtk-shell-${SW_VERSION}`;
+const SHELL_CACHE = `nhtk-shell-${SW_VERSION}-calendar`;
 const RUNTIME_CACHE = `nhtk-runtime-${SW_VERSION}`;
 const DATA_CACHE = `nhtk-schedule-data-${SW_VERSION}`;
 
