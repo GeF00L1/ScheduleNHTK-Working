@@ -222,7 +222,8 @@ object WidgetViews {
         label: String,
         targetEpochMs: Long?,
         nowMs: Long,
-        showLiveChrono: Boolean
+        showLiveChrono: Boolean,
+        liveLabel: String = label
     ) {
         if (label.isBlank()) {
             rv.setTextViewText(countdownId, "")
@@ -241,6 +242,7 @@ object WidgetViews {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
             diff in 1_000L..(12L * 3600_000L)
         ) {
+            rv.setTextViewText(countdownId, liveLabel)
             val baseRealtime = SystemClock.elapsedRealtime() + diff
             rv.setChronometerCountDown(chronoId, true)
             rv.setChronometer(chronoId, baseRealtime, null, true)
@@ -379,7 +381,8 @@ object WidgetViews {
                     timerRowId = timerRowId,
                     countdownId = countdownId,
                     chronoId = chronoId,
-                    label = if (showChrono) "До конца" else timerText,
+                    label = timerText,
+                    liveLabel = "До конца",
                     targetEpochMs = lesson.endMs,
                     nowMs = now,
                     showLiveChrono = showChrono
@@ -408,7 +411,8 @@ object WidgetViews {
                     timerRowId = timerRowId,
                     countdownId = countdownId,
                     chronoId = chronoId,
-                    label = if (showChrono) "Перемена" else timerText,
+                    label = timerText,
+                    liveLabel = "Перемена",
                     targetEpochMs = next.startMs,
                     nowMs = now,
                     showLiveChrono = showChrono
@@ -435,7 +439,8 @@ object WidgetViews {
                     timerRowId = timerRowId,
                     countdownId = countdownId,
                     chronoId = chronoId,
-                    label = if (showChrono) "До начала" else timerText,
+                    label = timerText,
+                    liveLabel = "До начала",
                     targetEpochMs = next.startMs,
                     nowMs = now,
                     showLiveChrono = showChrono
