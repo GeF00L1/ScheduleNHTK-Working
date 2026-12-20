@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers.dart';
 import '../../schedule/models.dart';
+import '../../storage/startup_teacher.dart';
 import '../../schedule/schedule_parser.dart';
 import '../lucide_icons.dart';
 import '../widgets/schedule_picker.dart';
@@ -30,12 +31,34 @@ final _classes =
   return lessons.toList()..sort((a, b) => a.startMs.compareTo(b.startMs));
 });
 
+Future<void> _setStartup(
+    BuildContext context, WidgetRef ref, TeacherRef? teacher) async {
+  try {
+    final saved =
+        await ref.read(startupTeacherProvider.notifier).select(teacher);
+    if (saved && context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Не удалось сохранить выбор. Попробуйте ещё раз.'),
+      ));
+    }
+  }
+}
+
 class TeachersScreen extends ConsumerWidget {
-  const TeachersScreen({super.key});
+  const TeachersScreen({super.key, this.selectForStartup = false});
+  final bool selectForStartup;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final teachers = ref.watch(_teachers);
+    final current =
+        selectForStartup ? ref.watch(startupTeacherProvider).valueOrNull : null;
+    final group =
+        current == null ? null : ref.watch(selectedGroupProvider).valueOrNull;
     void reload() => ref.invalidate(_teachers);
     return Scaffold(
       appBar: AppBar(
@@ -62,27 +85,47 @@ class TeachersScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: SchedulePicker<TeacherRef>(
-        entries: teachers.valueOrNull ?? const [],
-        label: (teacher) => teacher.name,
-        title: 'Педагоги',
-        hint: 'Поиск по фамилии…',
-        icon: LucideIcons.user,
-        loading: teachers.isLoading,
-        retry: reload,
-        error: teachers.hasError
-            ? 'Не удалось загрузить список преподавателей.'
-            : null,
-        onSelected: (teacher) => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => _TeacherSchedule(teacher)),
-        ),
-      ),
+      body: Column(children: [
+        if (current != null)
+          OutlinedButton.icon(
+            onPressed: () => _setStartup(context, ref, null),
+            icon: const Icon(LucideIcons.users, size: 15),
+            label: Text(
+                group == null ? 'Выбрать группу' : 'Вернуться к группе $group'),
+          ),
+        Expanded(
+            child: SchedulePicker<TeacherRef>(
+          description: selectForStartup
+              ? 'Выберите свою фамилию. При запуске сразу откроется ваше расписание.'
+              : null,
+          entries: teachers.valueOrNull ?? const [],
+          label: (teacher) => teacher.name,
+          title: 'Педагоги',
+          hint: 'Поиск по фамилии…',
+          icon: LucideIcons.user,
+          loading: teachers.isLoading,
+          retry: reload,
+          error: teachers.hasError
+              ? 'Не удалось загрузить список преподавателей.'
+              : null,
+          onSelected: (teacher) {
+            if (selectForStartup) {
+              _setStartup(context, ref, teacher);
+            } else {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => TeacherSchedule(teacher),
+              ));
+            }
+          },
+        )),
+      ]),
     );
   }
 }
 
-class _TeacherSchedule extends ConsumerWidget {
-  const _TeacherSchedule(this.teacher);
+class TeacherSchedule extends ConsumerWidget {
+  const TeacherSchedule(this.teacher, {super.key, this.isHome = false});
+  final bool isHome;
   final TeacherRef teacher;
 
   @override
@@ -102,19 +145,38 @@ class _TeacherSchedule extends ConsumerWidget {
       }
     }
 
+    void changeTeacher() {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const TeachersScreen(selectForStartup: true),
+      ));
+    }
+
     final lessons = result.valueOrNull;
     if (lessons != null) {
       return ScheduleScreen(
-        teacher: TeacherTimetable(teacher.name, lessons, refresh),
+        teacher: TeacherTimetable(
+          teacher.name,
+          lessons,
+          refresh,
+          changeTeacher: isHome ? changeTeacher : null,
+          setStartup: isHome ? null : () => _setStartup(context, ref, teacher),
+        ),
       );
     }
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Назад',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(LucideIcons.chevronLeft, size: 17),
-        ),
+        automaticallyImplyLeading: false,
+        actions: [
+          if (isHome)
+            TextButton(onPressed: changeTeacher, child: const Text('Сменить')),
+        ],
+        leading: isHome
+            ? null
+            : IconButton(
+                tooltip: 'Назад',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(LucideIcons.chevronLeft, size: 17),
+              ),
         title: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(teacher.name, maxLines: 1),

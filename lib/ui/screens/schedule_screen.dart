@@ -22,7 +22,10 @@ import '../widgets/linear_ui.dart';
 /// Группы загружаются из локальной базы. В расписании преподавателя
 /// все опубликованные даты и группы уже есть на одной странице колледжа.
 class TeacherTimetable {
-  TeacherTimetable(this.name, this.lessons, this.refresh);
+  TeacherTimetable(this.name, this.lessons, this.refresh,
+      {this.setStartup, this.changeTeacher});
+  final VoidCallback? changeTeacher;
+  final VoidCallback? setStartup;
 
   final String name;
   final List<Lesson> lessons;
@@ -77,6 +80,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final width = layout.width;
 
     final teacher = widget.teacher;
+    final preview = teacher != null && teacher.changeTeacher == null;
     final selectedWeekKey =
         weekStartKeyOf(collegeMidnightMsOfDayKey(selectedDayKey));
 
@@ -91,13 +95,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
     final isToday = selectedDayKey == dayKeyOf(nowInCollegeTzMs());
     final isThisWeek = selectedWeekKey == weekStartKeyOf(nowInCollegeTzMs());
-    final iconOnlySegments = width < (teacher == null ? 390 : 450);
+    final iconOnlySegments = width < (preview ? 450 : 390);
 
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leadingWidth: teacher == null ? null : 40,
-        leading: teacher == null
+        leadingWidth: preview ? 40 : null,
+        leading: !preview
             ? null
             : IconButton(
                 tooltip: 'Назад',
@@ -169,33 +173,47 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               child: LinearSurface(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(children: [
-                  Expanded(
-                      child: Column(
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(teacher == null ? 'МОЯ ГРУППА' : 'ПРЕПОДАВАТЕЛЬ',
-                          style: theme.textTheme.labelSmall),
-                      Text(
-                          teacher?.name ??
-                              ref.watch(selectedGroupProvider).value ??
-                              'Не выбрана',
-                          style: teacher == null
-                              ? theme.textTheme.titleLarge
-                              : theme.textTheme.titleMedium),
-                    ],
-                  )),
-                  TextButton(
-                    onPressed: teacher != null
-                        ? () => Navigator.of(context).maybePop()
-                        : () => Navigator.of(context).push<String>(
-                              MaterialPageRoute(
-                                  builder: (_) => const GroupPickScreen(
-                                      fromSettings: true)),
-                            ),
-                    child: const Text('Сменить'),
-                  ),
-                ]),
+                      Row(children: [
+                        Expanded(
+                            child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                teacher == null
+                                    ? 'МОЯ ГРУППА'
+                                    : 'ПРЕПОДАВАТЕЛЬ',
+                                style: theme.textTheme.labelSmall),
+                            Text(
+                                teacher?.name ??
+                                    ref.watch(selectedGroupProvider).value ??
+                                    'Не выбрана',
+                                style: teacher == null
+                                    ? theme.textTheme.titleLarge
+                                    : theme.textTheme.titleMedium),
+                          ],
+                        )),
+                        TextButton(
+                          onPressed: teacher != null
+                              ? teacher.changeTeacher ??
+                                  () => Navigator.of(context).maybePop()
+                              : () => Navigator.of(context).push<String>(
+                                    MaterialPageRoute(
+                                        builder: (_) => const GroupPickScreen(
+                                            fromSettings: true)),
+                                  ),
+                          child: const Text('Сменить'),
+                        ),
+                      ]),
+                      if (teacher?.setStartup != null)
+                        TextButton.icon(
+                          onPressed: teacher!.setStartup,
+                          icon: const Icon(LucideIcons.calendarCheck, size: 15),
+                          label: const Text('Открывать при запуске'),
+                        ),
+                    ]),
               ),
             ),
           ),

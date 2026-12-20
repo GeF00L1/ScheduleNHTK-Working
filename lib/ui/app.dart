@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/tz.dart';
 import '../providers.dart';
 import '../storage/settings.dart';
+import '../storage/startup_teacher.dart';
 import '../update/update_controller.dart';
 import '../notifications/announcement_overlay.dart';
 import 'lucide_icons.dart';
@@ -70,6 +71,12 @@ class RootGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final startup = ref.watch(startupTeacherProvider);
+    if (startup.isLoading) return const _Splash();
+    final teacher = startup.valueOrNull;
+    if (teacher != null) {
+      return TeacherSchedule(teacher, key: ValueKey(teacher.link), isHome: true);
+    }
     final selectedGroup = ref.watch(selectedGroupProvider);
 
     return selectedGroup.when(

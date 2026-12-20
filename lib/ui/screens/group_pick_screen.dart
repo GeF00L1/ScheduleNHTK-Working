@@ -128,6 +128,12 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
     setState(() => _saving = false);
   }
 
+  void _openTeachers() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TeachersScreen(selectForStartup: !widget.fromSettings),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentGroup = ref.watch(selectedGroupProvider).value;
@@ -145,14 +151,12 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
           automaticallyImplyLeading: false,
           title: Text(widget.fromSettings ? 'Смена группы' : 'Выбор группы'),
           actions: [
-            IconButton(
-              tooltip: 'Преподаватели',
-              icon: const Icon(LucideIcons.graduationCap, size: 17),
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                      builder: (_) => const TeachersScreen())),
-            ),
+            if (widget.fromSettings)
+              IconButton(
+                tooltip: 'Преподаватели',
+                icon: const Icon(LucideIcons.graduationCap, size: 17),
+                onPressed: _openTeachers,
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: IconButton(
@@ -163,22 +167,31 @@ class _GroupPickScreenState extends ConsumerState<GroupPickScreen> {
             ),
           ],
         ),
-        body: SchedulePicker<String>(
-          entries: _groups,
-          label: (code) => code,
-          onSelected: _select,
-          selected: currentGroup,
-          saving: _saving,
-          loading: _loading,
-          error: _error,
-          retry: () => _load(forceRefresh: true),
-          title: 'Группы',
-          hint: 'Поиск по номеру группы…',
-          description: widget.fromSettings
-              ? null
-              : 'Выберите учебную группу — расписание синхронизируется автоматически.',
-          icon: LucideIcons.users,
-        ),
+        body: Column(children: [
+          if (!widget.fromSettings)
+            OutlinedButton.icon(
+              onPressed: _openTeachers,
+              icon: const Icon(LucideIcons.graduationCap, size: 16),
+              label: const Text('Я преподаватель'),
+            ),
+          Expanded(
+              child: SchedulePicker<String>(
+            entries: _groups,
+            label: (code) => code,
+            onSelected: _select,
+            selected: currentGroup,
+            saving: _saving,
+            loading: _loading,
+            error: _error,
+            retry: () => _load(forceRefresh: true),
+            title: 'Группы',
+            hint: 'Поиск по номеру группы…',
+            description: widget.fromSettings
+                ? null
+                : 'Выберите учебную группу — расписание синхронизируется автоматически.',
+            icon: LucideIcons.users,
+          )),
+        ]),
       ),
     );
   }
