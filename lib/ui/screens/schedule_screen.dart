@@ -118,12 +118,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const Expanded(
-                    child: Text(
-                      'Расписание',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('Расписание', maxLines: 1),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   if (!(_weekMode ? isThisWeek : isToday)) ...[
                     IconButton(
                       tooltip: 'К текущему дню',
@@ -288,7 +289,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       child: Text(
                         _weekMode ? weekLabel : dayLabel,
                         textAlign: TextAlign.center,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w600,

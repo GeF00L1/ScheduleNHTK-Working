@@ -47,7 +47,10 @@ class TeachersScreen extends ConsumerWidget {
                 onPressed: () => Navigator.of(context).maybePop(),
               )
             : null,
-        title: const Text('Преподаватели'),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('Преподаватели', maxLines: 1),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -112,7 +115,10 @@ class _TeacherSchedule extends ConsumerWidget {
           onPressed: () => Navigator.of(context).maybePop(),
           icon: const Icon(LucideIcons.chevronLeft, size: 17),
         ),
-        title: Text(teacher.name),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(teacher.name, maxLines: 1),
+        ),
       ),
       body: result.hasError
           ? ScheduleLoadError(
