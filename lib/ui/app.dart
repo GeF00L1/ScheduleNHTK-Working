@@ -19,6 +19,7 @@ import 'screens/changes_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/teachers_screen.dart';
+import 'screens/study_assistant.dart';
 import 'theme.dart';
 import 'widgets/linear_ui.dart';
 
@@ -192,6 +193,7 @@ const List<_NavItemSpec> _kNavItems = [
   _NavItemSpec(icon: LucideIcons.calendar, label: 'Расписание'),
   _NavItemSpec(icon: LucideIcons.refreshCw, label: 'Изменения'),
   _NavItemSpec(icon: LucideIcons.graduationCap, label: 'Педагоги'),
+  _NavItemSpec(icon: LucideIcons.sparkles, label: 'AI'),
   _NavItemSpec(icon: LucideIcons.slidersHorizontal, label: 'Настройки'),
 ];
 
@@ -264,6 +266,7 @@ class _MainShellState extends ConsumerState<MainShell>
         ScheduleScreen(),
         ChangesScreen(),
         TeachersScreen(),
+        StudyAssistant(),
         SettingsScreen(),
       ],
     );

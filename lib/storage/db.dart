@@ -265,8 +265,10 @@ class AppDb extends _$AppDb {
     });
   }
 
-  Future<List<ChangeRecord>> recentChanges({int limit = 50}) async {
-    final rows = await (select(changeRows)
+  Future<List<ChangeRecord>> recentChanges({int limit = 50, String? group}) async {
+    final query = select(changeRows);
+    if (group != null) query.where((t) => t.groupCode.equals(group));
+    final rows = await (query
           ..orderBy([
             (t) => OrderingTerm.desc(t.detectedMs),
           ])
