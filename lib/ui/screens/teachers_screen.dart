@@ -8,7 +8,7 @@ import '../lucide_icons.dart';
 import '../widgets/schedule_picker.dart';
 import 'schedule_screen.dart';
 
-final _teachers = FutureProvider.autoDispose((ref) async {
+final teachersProvider = FutureProvider.autoDispose((ref) async {
   final response =
       await ref.watch(scheduleClientProvider).get('/преподаватели.html');
   final list = ScheduleParser.parseTeacherList(response.body ?? '');
@@ -16,7 +16,7 @@ final _teachers = FutureProvider.autoDispose((ref) async {
   return list;
 });
 
-final _classes =
+final teacherClassesProvider =
     FutureProvider.autoDispose.family<List<Lesson>, String>((ref, url) async {
   final page = await ref
       .watch(scheduleClientProvider)
@@ -35,8 +35,8 @@ class TeachersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final teachers = ref.watch(_teachers);
-    void reload() => ref.invalidate(_teachers);
+    final teachers = ref.watch(teachersProvider);
+    void reload() => ref.invalidate(teachersProvider);
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -87,7 +87,7 @@ class _TeacherSchedule extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = _classes(teacher.link!);
+    final provider = teacherClassesProvider(teacher.link!);
     final result = ref.watch(provider);
     Future<void> refresh() async {
       try {

@@ -12,6 +12,7 @@ import '../../providers.dart';
 import '../../schedule/schedule_parser.dart';
 import '../lucide_icons.dart';
 import '../theme.dart';
+import 'teachers_screen.dart';
 
 typedef Turn = Map<String, dynamic>;
 
@@ -137,16 +138,36 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
       final repo = ref.read(scheduleRepoProvider);
       final schedule = ref.read(scheduleClientProvider);
       final db = ref.read(dbProvider);
-      final local = await localAnswer(q, rules, group, await repo.allGroups(),
+      final local = await localAnswer(
+          q,
+          rules,
+          group,
+          await repo.allGroups(),
           (code) async {
-        final saved = await repo.lessonsForGroup(code);
-        if (code == group || saved.isNotEmpty) return saved;
-        final page = await schedule
-            .get('/${Uri.encodeComponent(code)}.html')
-            .timeout(const Duration(seconds: 10));
-        return ScheduleParser.parseGroupPage(page.body ?? '');
-      }, () => db.recentChanges(group: group, limit: 8),
-          DateTime.now().millisecondsSinceEpoch);
+            final saved = await repo.lessonsForGroup(code);
+            if (code == group || saved.isNotEmpty) return saved;
+            final page = await schedule
+                .get('/${Uri.encodeComponent(code)}.html')
+                .timeout(const Duration(seconds: 10));
+            return ScheduleParser.parseGroupPage(page.body ?? '');
+          },
+          () => db.recentChanges(group: group, limit: 8),
+          DateTime.now().millisecondsSinceEpoch,
+          teacherLookup: (name) async {
+            if (!active()) return null;
+            final list = await ref.read(teachersProvider.future);
+            if (!active()) return null;
+            final found =
+                list.where((t) => normalize(t.name).startsWith(name)).toList();
+            if (found.isEmpty) return null;
+            if (found.length > 1) {
+              throw AiError(rules['templates']['teacher'] as String);
+            }
+            final teacher = found.single;
+            final rows =
+                await ref.read(teacherClassesProvider(teacher.link!).future);
+            return (teacher.name, rows);
+          });
       if (!active()) return;
       if (local != null) {
         turn['a'] = local;
@@ -154,14 +175,13 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
       }
       if (!await consent()) throw AiError('Вопрос не отправлен.');
       if (!active()) return;
+      final random = Random.secure();
       final id = prefs.getString('ai.id') ??
-          List.generate(
-              16,
-              (_) => Random.secure()
-                  .nextInt(256)
-                  .toRadixString(16)
-                  .padLeft(2, '0')).join();
+          List.generate(16,
+                  (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'))
+              .join();
       await prefs.setString('ai.id', id);
+      if (!active()) return;
       final history = <Map<String, String>>[];
       for (final t in chat.reversed
           .skip(1)
@@ -350,13 +370,16 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
                                             const LinearProgressIndicator(),
                                           Row(children: [
                                             if (answer.isNotEmpty)
-                                              Text(
-                                                  t['cloud'] == true
-                                                      ? 'Облако'
-                                                      : 'На устройстве',
-                                                  style: TextStyle(
-                                                      color: p.textSecondary)),
-                                            const Spacer(),
+                                              Expanded(
+                                                  child: Text(
+                                                      t['cloud'] == true
+                                                          ? 'Облако'
+                                                          : 'На устройстве',
+                                                      style: TextStyle(
+                                                          color:
+                                                              p.textSecondary)))
+                                            else
+                                              const Spacer(),
                                             if (answer.isNotEmpty)
                                               IconButton(
                                                   tooltip: 'Скопировать',

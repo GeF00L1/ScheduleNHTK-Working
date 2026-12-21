@@ -22,7 +22,8 @@ Future<String?> localAnswer(
     List<String> groups,
     Future<List<Lesson>> Function(String) lessons,
     Future<List<ChangeRecord>> Function() changes,
-    int now) async {
+    int now,
+    {Future<(String, List<Lesson>)?> Function(String)? teacherLookup}) async {
   final q = normalize(question);
   final words = q.split(RegExp('[^а-яa-z0-9]+'));
   final scheduleWord = (rules['words'] as List).any(words.contains);
@@ -41,9 +42,9 @@ Future<String?> localAnswer(
       .where((g) => g.isNotEmpty && q.contains(normalize(g)))
       .toList();
   final codePattern = RegExp(r'\b\d{2}\.\d{2}\.\d{1,2}[а-яa-z0-9-]*');
-  if (codePattern
-      .allMatches(q)
-      .any((m) => !codes.any((c) => normalize(c) == m[0]))) {
+  if (codePattern.allMatches(q).any((m) =>
+      !RegExp(r"^\d{2}\.\d{2}\.20\d{2}$").hasMatch(m[0]!) &&
+      !codes.any((c) => normalize(c) == m[0]))) {
     return template('unknown');
   }
   final compare = has('compare') &&
@@ -102,19 +103,26 @@ Future<String?> localAnswer(
         'проходит',
         'ведет'
       ].contains(teacher);
-  final next = q.contains('следующ') || q.contains('ближайш');
+  final next = has('next');
+  final current = has('now') && !next;
+  final directory =
+      search && codes.isEmpty && teacherLookup != null && !q.startsWith('где ')
+          ? await teacherLookup(teacher)
+          : null;
   final span = (search || room != null || next) &&
       date == null &&
       !has('tomorrow') &&
       !q.contains('сегодня');
   final output = <String>[];
-  for (final code in codes.isEmpty ? [group] : codes) {
-    final rows = (await lessons(code))
+  for (final code in codes.isEmpty ? [directory?.$1 ?? group] : codes) {
+    final rows = (directory?.$2 ?? await lessons(code))
         .where((l) =>
             (span ? l.dayKey.compareTo(today) >= 0 : l.dayKey == day) &&
             (!next || l.startMs > now) &&
+            (!current || l.startMs <= now && now < l.endMs) &&
             (room == null || l.roomsText.contains(room)) &&
-            (!search ||
+            (directory != null ||
+                !search ||
                 normalize(l.teachersText).contains(teacher) ||
                 normalize(l.subject).contains(teacher)))
         .toList()
@@ -123,11 +131,12 @@ Future<String?> localAnswer(
           if (span) l.dayKey,
           '${clock(l.startMs)}–${clock(l.endMs)}',
           l.subject,
+          if (directory != null && l.groupName != null) l.groupName!,
           if (l.roomsText.isNotEmpty) 'ауд. ${l.roomsText}',
           if (l.teachersText.isNotEmpty) l.teachersText
         ].join(' · '));
     output.add(
-        '$code${span ? "" : " · $day"}\n\n${lines.isEmpty ? template("missing") : lines.join("\n\n")}');
+        '$code${span ? "" : " · $day"}\n\n${lines.isEmpty ? template(current ? "noCurrent" : "missing") : lines.join("\n\n")}');
   }
   return '${template("source")}\n\n${output.join("\n\n")}';
 }
