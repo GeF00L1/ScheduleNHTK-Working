@@ -45,17 +45,17 @@ class LinearPalette extends ThemeExtension<LinearPalette> {
 
   /// Основная тёмная палитра Linear-inspired.
   static const LinearPalette dark = LinearPalette(
-    background: Color(0xFF101218),
-    surface: Color(0xFF1C202B),
-    elevatedSurface: Color(0xFF272B38),
+    background: Color(0xFF17181F),
+    surface: Color(0xFF242830),
+    elevatedSurface: Color(0xFF303541),
     hoverSurface: Color(0xFF303648),
-    textPrimary: Color(0xFFF5F5FA),
-    textSecondary: Color(0xFFA5A7B3),
-    textTertiary: Color(0xFF8B90A2),
-    accent: Color(0xFFB9C4FF),
-    accentSubtle: Color(0xFF2D3B70),
+    textPrimary: Color(0xFFF5F5FF),
+    textSecondary: Color(0xFFBFC2D0),
+    textTertiary: Color(0xFFABB1C4),
+    accent: Color(0xFFC4CAFF),
+    accentSubtle: Color(0xFF303D69),
     borderSubtle: Color(0xFF2B303E),
-    borderStrong: Color(0xFF3A4254),
+    borderStrong: Color(0xFF414655),
     divider: Color(0xFF252A36),
     statusLive: Color(0xFF4CB782),
     statusWarning: Color(0xFFE5993E),
@@ -64,22 +64,26 @@ class LinearPalette extends ThemeExtension<LinearPalette> {
 
   /// Чистая минималистичная светлая вариация (если выбрана в настройках).
   static const LinearPalette light = LinearPalette(
-    background: Color(0xFFF7F8FF),
-    surface: Color(0xFFFFFFFF),
-    elevatedSurface: Color(0xFFECEEF9),
+    background: Color(0xFFF8F9FD),
+    surface: Color(0xFFE9EDF7),
+    elevatedSurface: Color(0xFFFFFFFF),
     hoverSurface: Color(0xFFE2E6F5),
     textPrimary: Color(0xFF191C24),
-    textSecondary: Color(0xFF656B7A),
-    textTertiary: Color(0xFF777E90),
+    textSecondary: Color(0xFF565D70),
+    textTertiary: Color(0xFF636C81),
     accent: Color(0xFF4056B4),
-    accentSubtle: Color(0xFFDEE3FF),
+    accentSubtle: Color(0xFFDCE4FF),
     borderSubtle: Color(0xFFE4E6EB),
-    borderStrong: Color(0xFFD2D5DC),
+    borderStrong: Color(0xFFC0C7D7),
     divider: Color(0xFFECEEF2),
     statusLive: Color(0xFF278F5B),
     statusWarning: Color(0xFFC87A19),
     statusDanger: Color(0xFFD63B3B),
   );
+
+  Color get inverse => this == light || background.computeLuminance() > 0.5
+      ? const Color(0xFFFFFFFF)
+      : const Color(0xFF152047);
 
   static LinearPalette of(BuildContext context) {
     return Theme.of(context).extension<LinearPalette>() ?? dark;
@@ -182,15 +186,14 @@ class AppTheme {
   static const Duration fastDuration = Duration(milliseconds: 120);
 
   /// Основные константы палитры для прямого доступа и тестов.
-  static const Color backgroundDark = Color(0xFF101218);
-  static const Color surfaceDark = Color(0xFF1C202B);
-  static const Color elevatedDark = Color(0xFF272B38);
-  static const Color textPrimaryDark = Color(0xFFF5F5FA);
-  static const Color textSecondaryDark = Color(0xFFA5A7B3);
-  static const Color accent = Color(0xFFB9C4FF);
+  static const Color backgroundDark = Color(0xFF17181F);
+  static const Color surfaceDark = Color(0xFF242830);
+  static const Color elevatedDark = Color(0xFF303541);
+  static const Color textPrimaryDark = Color(0xFFF5F5FF);
+  static const Color textSecondaryDark = Color(0xFFBFC2D0);
+  static const Color accent = Color(0xFFC4CAFF);
 
-  static double radiusOf(BuildContext context) =>
-      Theme.of(context).platform == TargetPlatform.iOS ? 18 : 24;
+  static double radiusOf(BuildContext context) => 22;
 
   static ThemeData light({TargetPlatform? platform}) =>
       _build(Brightness.light, platform ?? defaultTargetPlatform);
@@ -199,22 +202,13 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness, TargetPlatform platform) {
     final isDark = brightness == Brightness.dark;
-    final ios = platform == TargetPlatform.iOS;
-    final radius = ios ? 18.0 : 24.0;
-    var p = isDark ? LinearPalette.dark : LinearPalette.light;
-    if (ios) {
-      p = p.copyWith(
-        background: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
-        surface: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
-        accent: isDark ? const Color(0xFF69ABFF) : const Color(0xFF0066D6),
-        accentSubtle: isDark ? const Color(0xFF112B46) : const Color(0xFFDCEBFF),
-      );
-    }
+    const radius = 22.0;
+    final p = isDark ? LinearPalette.dark : LinearPalette.light;
 
     final scheme = ColorScheme(
       brightness: brightness,
       primary: p.accent,
-      onPrimary: p.background,
+      onPrimary: p.inverse,
       primaryContainer: p.accentSubtle,
       onPrimaryContainer: p.textPrimary,
       secondary: p.textSecondary,
@@ -224,7 +218,7 @@ class AppTheme {
       tertiary: p.statusLive,
       onTertiary: p.background,
       error: p.statusDanger,
-      onError: const Color(0xFFF5F5FA),
+      onError: const Color(0xFFF5F5FF),
       errorContainer: p.statusDanger.withValues(alpha: 0.14),
       onErrorContainer: p.statusDanger,
       surface: p.surface,
@@ -265,8 +259,8 @@ class AppTheme {
         centerTitle: false,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: textTheme.titleMedium?.copyWith(
-          fontSize: ios ? 28 : 26,
-          fontWeight: ios ? FontWeight.w700 : FontWeight.w500,
+          fontSize: 30,
+          fontWeight: FontWeight.w800,
           letterSpacing: -0.25,
           color: p.textPrimary,
         ),
@@ -489,7 +483,7 @@ class AppTheme {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(radius)),
           side: BorderSide(color: p.borderStrong, width: 1),
         ),
       ),

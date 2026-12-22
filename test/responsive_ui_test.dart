@@ -67,26 +67,28 @@ void main() {
       final dark = AppTheme.dark(platform: TargetPlatform.android);
       const palette = LinearPalette.dark;
 
-      expect(palette.background, const Color(0xFF101218));
-      expect(palette.surface, const Color(0xFF1C202B));
-      expect(palette.elevatedSurface, const Color(0xFF272B38));
-      expect(palette.textPrimary, const Color(0xFFF5F5FA));
-      expect(palette.textSecondary, const Color(0xFFA5A7B3));
-      expect(palette.accent, const Color(0xFFB9C4FF));
+      expect(palette.background, const Color(0xFF17181F));
+      expect(palette.surface, const Color(0xFF242830));
+      expect(palette.elevatedSurface, const Color(0xFF303541));
+      expect(palette.textPrimary, const Color(0xFFF5F5FF));
+      expect(palette.textSecondary, const Color(0xFFBFC2D0));
+      expect(palette.accent, const Color(0xFFC4CAFF));
 
-      expect(dark.scaffoldBackgroundColor, const Color(0xFF101218));
-      expect(dark.colorScheme.primary, const Color(0xFFB9C4FF));
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF17181F));
+      expect(dark.colorScheme.primary, const Color(0xFFC4CAFF));
       expect(dark.textTheme.bodyMedium?.fontFamily, 'Manrope');
       expect(dark.cardTheme.elevation, 0);
     });
   });
 
-  test('iOS and Android use separate surfaces and native platform settings', () {
+  test('iOS and Android use the same Figma colors and native platform transitions', () {
     final ios = AppTheme.dark(platform: TargetPlatform.iOS);
     final android = AppTheme.dark(platform: TargetPlatform.android);
-    expect(ios.scaffoldBackgroundColor, Colors.black);
-    expect(ios.colorScheme.primary, const Color(0xFF69ABFF));
-    expect(android.colorScheme.primary, const Color(0xFFB9C4FF));
+    expect(ios.scaffoldBackgroundColor, const Color(0xFF17181F));
+    expect(LinearPalette.light.surface, const Color(0xFFE9EDF7));
+    expect(LinearPalette.dark.accentSubtle, const Color(0xFF303D69));
+    expect(ios.colorScheme.primary, const Color(0xFFC4CAFF));
+    expect(android.colorScheme.primary, const Color(0xFFC4CAFF));
     expect(ios.platform, TargetPlatform.iOS);
     // Platform transitions come from this SDK, not a version-specific iOS class.
     expect(ios.pageTransitionsTheme.builders[TargetPlatform.iOS], isNotNull);

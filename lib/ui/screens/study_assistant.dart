@@ -12,9 +12,13 @@ import '../../providers.dart';
 import '../../schedule/schedule_parser.dart';
 import '../lucide_icons.dart';
 import '../theme.dart';
+import '../widgets/atom.dart';
+import '../widgets/design_icon.dart';
 import 'teachers_screen.dart';
 
 typedef Turn = Map<String, dynamic>;
+
+enum _Page { welcome, quick, dialogue }
 
 class StudyAssistant extends ConsumerStatefulWidget {
   const StudyAssistant({super.key});
@@ -36,6 +40,27 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
   String get storage => 'ai.chats.v1';
   CancelToken? request;
   bool ready = false;
+  _Page page = _Page.welcome;
+  _Page quickOrigin = _Page.welcome;
+  bool get hasSavedChats => chats.any((c) => c.isNotEmpty);
+  void showPage(_Page target) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      if (target == _Page.quick) quickOrigin = page;
+      page = target;
+    });
+    if (target == _Page.dialogue) bottom();
+  }
+
+  void back() {
+    if (page == _Page.quick) {
+      showPage(quickOrigin);
+    } else {
+      if (busy) stop();
+      showPage(_Page.welcome);
+    }
+  }
+
   String? warning;
   bool get busy => request != null;
 
@@ -46,13 +71,28 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
   }
 
   Future<void> restore() async {
-    rules = await loadRules();
-    prefs = await SharedPreferences.getInstance();
+    try {
+      rules = await loadRules();
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      if (mounted) setState(() => warning = 'Не удалось открыть помощника.');
+      return;
+    }
     try {
       final data = jsonDecode(prefs.getString(storage) ?? '[]') as List;
       if (data.isNotEmpty) {
         final restored = data
-            .map((c) => (c as List).map((t) => Turn.from(t as Map)).toList())
+            .take(50)
+            .map((c) => (c as List)
+                .take(40)
+                .map((t) => Turn.from(t as Map))
+                .where((t) =>
+                    t['q'] is String &&
+                    t['a'] is String &&
+                    (t['q'] as String).length <= 2000 &&
+                    (t['a'] as String).length <= 24000 &&
+                    (t['error'] == null || t['error'] is String))
+                .toList())
             .toList();
         chats
           ..clear()
@@ -63,7 +103,6 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
     }
     if (mounted) {
       setState(() => ready = true);
-      bottom();
     }
   }
 
@@ -118,10 +157,18 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
   Future<void> ask(String raw, {bool retry = false}) async {
     final q = raw.trim();
     if (q.isEmpty || busy || q.length > 2000) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final token = CancelToken();
     final turn = <String, dynamic>{'q': q, 'a': ''};
     setState(() {
       request = token;
+      warning = null;
+      if (page == _Page.welcome ||
+          (page == _Page.quick && quickOrigin == _Page.welcome)) {
+        if (chat.isNotEmpty) chats.insert(0, []);
+        if (chats.length > 50) chats.removeLast();
+      }
+      page = _Page.dialogue;
       if (retry) {
         chat.removeLast();
       } else {
@@ -224,10 +271,12 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
     if (busy) return;
     setState(() {
       if (i < 0) {
-        if (chat.isEmpty) return;
-        chats.insert(0, []);
+        page = _Page.welcome;
+        if (chat.isNotEmpty) chats.insert(0, []);
+        if (chats.length > 50) chats.removeLast();
       } else {
         final target = chats.removeAt(i);
+        page = target.isEmpty ? _Page.welcome : _Page.dialogue;
         if (chats.isNotEmpty && chat.isEmpty) chats.removeAt(0);
         chats.insert(0, target);
       }
@@ -271,166 +320,469 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
     setState(() {
       chats.removeAt(-result - 1);
       if (chats.isEmpty) chats.add([]);
+      if (chat.isEmpty || result == -1) page = _Page.welcome;
     });
     save();
     bottom();
   }
 
+  Future<void> copy(String text) async {
+    String message;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      message = 'Скопировано';
+    } catch (_) {
+      message = 'Не удалось скопировать ответ.';
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(message), duration: const Duration(seconds: 2)));
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Scaffold(body: _body(context));
+
+  Widget _body(BuildContext context) {
     final p = LinearPalette.of(context);
-    if (!ready) return const Center(child: CircularProgressIndicator());
-    return Scaffold(
-        appBar: AppBar(title: const Text('НХТК AI'), actions: [
-          IconButton(
-              tooltip: 'История',
-              onPressed: busy ? null : history,
-              icon: const Icon(Icons.history)),
-          IconButton(
-              tooltip: 'Новый чат',
-              onPressed: busy ? null : () => select(-1),
-              icon: const Icon(Icons.add))
-        ]),
-        body: SafeArea(
-            top: false,
-            child: Center(
-                child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: Column(children: [
-                      if (warning != null) Text(warning!),
-                      Expanded(
-                          child: chat.isEmpty
-                              ? ListView(
-                                  padding: const EdgeInsets.all(22),
-                                  children: [
-                                      const SizedBox(height: 32),
-                                      Icon(LucideIcons.sparkles,
-                                          size: 38, color: p.accent),
-                                      const SizedBox(height: 14),
-                                      Text('Чем помочь?',
-                                          textAlign: TextAlign.center,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .headlineSmall),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                          'Расписание проверю на устройстве. Учебные вопросы можно отправить в облако.',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                              color: p.textSecondary)),
-                                      const SizedBox(height: 20),
-                                      for (final q in (rules['quick'] as List)
-                                          .cast<String>())
-                                        Padding(
-                                            padding: const EdgeInsets.only(
-                                                bottom: 8),
-                                            child: OutlinedButton(
-                                                onPressed: () => ask(q),
-                                                child: Text(q)))
-                                    ])
-                              : ListView.builder(
-                                  controller: scroll,
-                                  padding: const EdgeInsets.all(16),
-                                  itemCount: chat.length,
-                                  itemBuilder: (context, i) {
-                                    final t = chat[i];
-                                    final answer = t['a'] as String;
-                                    return Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Align(
-                                              alignment: Alignment.centerRight,
-                                              child: Container(
-                                                  padding:
-                                                      const EdgeInsets.all(14),
-                                                  decoration: BoxDecoration(
-                                                      color: p.accentSubtle,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              20)),
-                                                  child: Text(t['q']))),
-                                          const SizedBox(height: 14),
-                                          if (answer.isNotEmpty)
-                                            if (t['cloud'] == true)
-                                              MarkdownBody(
-                                                  data: answer,
-                                                  imageBuilder:
-                                                      (uri, title, alt) =>
-                                                          Text(alt ?? ''))
-                                            else
-                                              Text(answer),
-                                          if (t['error'] != null)
-                                            Text(t['error'],
-                                                style: TextStyle(
-                                                    color: p.statusDanger)),
-                                          if (i == chat.length - 1 &&
-                                              busy &&
-                                              answer.isEmpty)
-                                            const LinearProgressIndicator(),
-                                          Row(children: [
-                                            if (answer.isNotEmpty)
-                                              Expanded(
-                                                  child: Text(
-                                                      t['cloud'] == true
-                                                          ? 'Облако'
-                                                          : 'На устройстве',
-                                                      style: TextStyle(
-                                                          color:
-                                                              p.textSecondary)))
-                                            else
-                                              const Spacer(),
-                                            if (answer.isNotEmpty)
-                                              IconButton(
-                                                  tooltip: 'Скопировать',
-                                                  icon: const Icon(Icons.copy,
-                                                      size: 18),
-                                                  onPressed: () {
-                                                    Clipboard.setData(
-                                                        ClipboardData(
-                                                            text: answer));
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                            const SnackBar(
-                                                                content: Text(
-                                                                    'Скопировано')));
-                                                  }),
-                                            if (!busy && i == chat.length - 1)
-                                              IconButton(
-                                                  tooltip: 'Повторить',
-                                                  icon:
-                                                      const Icon(Icons.refresh),
-                                                  onPressed: () =>
-                                                      ask(t['q'], retry: true))
-                                          ])
-                                        ]);
-                                  })),
+    final group = ref.watch(selectedGroupProvider).asData?.value ?? '';
+    if (!ready) {
+      return Center(
+          child: warning == null
+              ? const CircularProgressIndicator()
+              : TextButton(
+                  onPressed: restore, child: Text('$warning Повторить')));
+    }
+    final quick = (rules['quick'] as List).cast<String>();
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    return PopScope(
+      canPop: page == _Page.welcome || !TickerMode.valuesOf(context).enabled,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) back();
+      },
+      child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: LayoutBuilder(builder: (context, bounds) {
+                final short = bounds.maxHeight < 480;
+                final tiny = bounds.maxHeight < 265;
+                final compact = bounds.maxWidth < 360;
+                final welcome = page == _Page.welcome;
+                return Column(children: [
+                  if (!welcome && !tiny) _header(p, group, compact, short),
+                  Expanded(
+                      child: AnimatedSwitcher(
+                    duration: animate
+                        ? const Duration(milliseconds: 180)
+                        : Duration.zero,
+                    switchInCurve: Curves.easeOutCubic,
+                    child: switch (page) {
+                      _Page.welcome =>
+                        _welcome(p, group, quick, short, compact),
+                      _Page.quick => _quickQuestions(p, quick),
+                      _Page.dialogue => _dialogue(p),
+                    },
+                  )),
+                  if (warning != null && !tiny)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(warning!,
+                            style: TextStyle(
+                                color: p.statusWarning, fontSize: 12))),
+                  if (!short && page == _Page.dialogue && !busy)
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                        child: _quickRow(
+                            p, 'Другой вопрос', () => showPage(_Page.quick))),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        welcome ? 12 : 16,
+                        short ? 4 : 12,
+                        welcome ? 12 : 16,
+                        short
+                            ? 6
+                            : welcome
+                                ? 20
+                                : 14),
+                    child: _composer(p, short, tiny),
+                  ),
+                ]);
+              }),
+            ),
+          )),
+    );
+  }
+
+  Widget _historyButton(LinearPalette p) => IconButton(
+      tooltip: 'История',
+      onPressed: busy ? null : history,
+      color: p.textSecondary,
+      icon: const Icon(LucideIcons.history, size: 22));
+
+  Widget _header(LinearPalette p, String group, bool compact, bool short) {
+    final dialogue = page == _Page.dialogue;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, short ? 2 : 10, 16, short ? 2 : 12),
+      child: Row(children: [
+        IconButton(
+            tooltip: 'Назад',
+            onPressed: back,
+            style: IconButton.styleFrom(
+                backgroundColor: p.surface, minimumSize: const Size.square(44)),
+            icon:
+                Icon(Icons.arrow_back_rounded, size: 21, color: p.textPrimary)),
+        SizedBox(width: compact ? 7 : 12),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('НХТК AI',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: p.textPrimary,
+                  fontSize: compact
+                      ? 18
+                      : dialogue
+                          ? 21
+                          : 23,
+                  fontWeight: FontWeight.w800)),
+          if (dialogue && !short)
+            Text('Группа $group',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: p.textSecondary)),
+        ])),
+        if (dialogue)
+          Tooltip(
+              message: 'Новый чат',
+              child: TextButton(
+                  onPressed: busy ? null : () => select(-1),
+                  style: TextButton.styleFrom(
+                      backgroundColor: p.surface,
+                      foregroundColor: p.accent,
+                      padding:
+                          EdgeInsets.symmetric(horizontal: compact ? 10 : 14)),
+                  child: const Text('Новый чат',
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w700)))),
+      ]),
+    );
+  }
+
+  Widget _welcome(LinearPalette p, String group, List<String> quick, bool short,
+      bool compact) {
+    final shortcuts = [0, 1, 2, 5].where((i) => i < quick.length);
+    return LayoutBuilder(
+        key: const ValueKey('welcome'),
+        builder: (context, box) {
+          final narrow =
+              compact || MediaQuery.textScalerOf(context).scale(13) > 16;
+          final size = short ? 92.0 : (box.maxHeight * .23).clamp(108.0, 140.0);
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(children: [
                       Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 6),
+                          padding: const EdgeInsets.only(top: 10),
                           child: Row(children: [
                             Expanded(
-                                child: TextField(
-                                    controller: input,
-                                    minLines: 1,
-                                    maxLines: 4,
-                                    maxLength: 2000,
-                                    decoration: const InputDecoration(
-                                        counterText: '',
-                                        hintText: 'Спроси о парах или учёбе'))),
-                            const SizedBox(width: 8),
-                            IconButton.filled(
-                                tooltip: busy ? 'Остановить' : 'Отправить',
-                                onPressed: busy ? stop : () => ask(input.text),
-                                icon: Icon(busy
-                                    ? Icons.stop_rounded
-                                    : Icons.arrow_upward))
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Text('Расписание НХТК · $group',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          color: p.textSecondary)),
+                                  const SizedBox(height: 5),
+                                  Text('НХТК AI',
+                                      style: TextStyle(
+                                          fontSize: 32,
+                                          height: 1.32,
+                                          fontWeight: FontWeight.w800,
+                                          color: p.textPrimary)),
+                                ])),
+                            if (hasSavedChats ||
+                                prefs.getBool('ai.consent.v1') == true)
+                              _historyButton(p),
                           ])),
-                      Text('Не отправляй личные данные. ИИ может ошибаться.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          textAlign: TextAlign.center),
-                      const SizedBox(height: 6)
-                    ])))));
+                      SizedBox(height: short ? 10 : 30),
+                      Semantics(
+                          button: true,
+                          label: 'Быстрые запросы',
+                          child: InkResponse(
+                              onTap: () => showPage(_Page.quick),
+                              radius: size / 2 + 5,
+                              child: NhtkAtom(size: size, active: true))),
+                      SizedBox(height: short ? 8 : 14),
+                      Text('Чем помочь?',
+                          style: TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.w800,
+                              height: 1.32,
+                              color: p.textPrimary)),
+                      const SizedBox(height: 10),
+                      Text('Нажми на атом для быстрых запросов',
+                          textAlign: TextAlign.center,
+                          style:
+                              TextStyle(fontSize: 11, color: p.textSecondary)),
+                      const SizedBox(height: 24),
+                    ]),
+                    LayoutBuilder(
+                        builder: (context, bounds) => Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                for (final i in shortcuts)
+                                  SizedBox(
+                                    width: (bounds.maxWidth - 10) / 2,
+                                    child: Material(
+                                      color: p.surface,
+                                      borderRadius: BorderRadius.circular(20),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        onTap: () => ask(quick[i]),
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                              minHeight: 52),
+                                          padding: EdgeInsets.symmetric(
+                                              horizontal: narrow ? 9 : 13,
+                                              vertical: 8),
+                                          child: Row(children: [
+                                            DesignIcon('spark',
+                                                size: narrow ? 12 : 14,
+                                                color: p.accent),
+                                            SizedBox(width: narrow ? 4 : 6),
+                                            Expanded(
+                                                child: Text(quick[i],
+                                                    style: TextStyle(
+                                                        color: p.textPrimary,
+                                                        fontSize:
+                                                            narrow ? 12 : 13,
+                                                        height: 1.25,
+                                                        fontWeight:
+                                                            FontWeight.w700))),
+                                          ]),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            )),
+                  ]),
+            ),
+          );
+        });
   }
+
+  Widget _quickRow(LinearPalette p, String text, VoidCallback onTap) =>
+      Material(
+        color: p.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 58),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Row(children: [
+                Expanded(
+                    child: Text(text,
+                        style: TextStyle(
+                            color: p.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16))),
+                const SizedBox(width: 8),
+                DesignIcon('arrow', size: 22, color: p.accent),
+              ]),
+            )),
+      );
+
+  Widget _quickQuestions(LinearPalette p, List<String> quick) => ListView(
+        key: const ValueKey('questions'),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        children: [
+          Text('Быстрые запросы',
+              style: TextStyle(
+                  fontSize: 19,
+                  color: p.textPrimary,
+                  fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          for (final q in quick)
+            Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _quickRow(p, q, () => ask(q))),
+        ],
+      );
+
+  Widget _dialogue(LinearPalette p) => ListView.builder(
+        key: const ValueKey('dialogue'),
+        controller: scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        itemCount: chat.length,
+        itemBuilder: (context, i) {
+          final t = chat[i];
+          final answer = t['a'] as String;
+          final last = i == chat.length - 1;
+          final loading = last && busy;
+          final cloud = t['cloud'] == true;
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                    alignment: Alignment.centerRight,
+                    child: FractionallySizedBox(
+                        widthFactor: .9,
+                        child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 14, horizontal: 18),
+                              decoration: BoxDecoration(
+                                  color: p.accent,
+                                  borderRadius: const BorderRadius.only(
+                                      topLeft: Radius.circular(24),
+                                      topRight: Radius.circular(24),
+                                      bottomLeft: Radius.circular(24),
+                                      bottomRight: Radius.circular(6))),
+                              child: Text(t['q'] as String,
+                                  style: TextStyle(
+                                      fontSize: 15,
+                                      color: p.inverse,
+                                      fontWeight: FontWeight.w700)),
+                            )))),
+                const SizedBox(height: 18),
+                Container(
+                  margin: const EdgeInsets.only(bottom: 18),
+                  padding: const EdgeInsets.fromLTRB(18, 18, 12, 6),
+                  decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(6),
+                          topRight: Radius.circular(24),
+                          bottomLeft: Radius.circular(24),
+                          bottomRight: Radius.circular(24))),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          NhtkAtom(
+                              size: 28,
+                              active: true,
+                              moving: last,
+                              busy: loading),
+                          const SizedBox(width: 9),
+                          Expanded(
+                              child: Text(
+                                  loading && answer.isEmpty
+                                      ? 'НХТК AI думает…'
+                                      : 'НХТК AI',
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      color: p.accent,
+                                      fontWeight: FontWeight.w700))),
+                        ]),
+                        const SizedBox(height: 12),
+                        if (answer.isNotEmpty)
+                          if (cloud && !loading)
+                            MarkdownBody(
+                              data: answer,
+                              selectable: true,
+                              imageBuilder: (uri, title, alt) =>
+                                  Text(alt ?? ''),
+                            )
+                          else
+                            SelectableText(answer,
+                                style: TextStyle(
+                                    color: p.textPrimary,
+                                    fontSize: 14,
+                                    height: 1.55)),
+                        if (t['error'] != null)
+                          Text(t['error'] as String,
+                              style: TextStyle(color: p.statusDanger)),
+                        Row(children: [
+                          Expanded(
+                              child: Text(
+                                  loading && answer.isEmpty
+                                      ? ''
+                                      : cloud
+                                          ? 'Облако'
+                                          : 'На устройстве',
+                                  style: TextStyle(
+                                      fontSize: 12, color: p.textSecondary))),
+                          if (answer.isNotEmpty)
+                            IconButton(
+                                tooltip: 'Скопировать',
+                                onPressed: () => copy(answer),
+                                icon: Icon(Icons.content_copy_rounded,
+                                    size: 18, color: p.accent)),
+                          if (!busy && last)
+                            IconButton(
+                                tooltip: 'Повторить',
+                                onPressed: () =>
+                                    ask(t['q'] as String, retry: true),
+                                icon: Icon(LucideIcons.refreshCw,
+                                    size: 18, color: p.accent)),
+                        ]),
+                      ]),
+                ),
+              ]);
+        },
+      );
+
+  Widget _composer(LinearPalette p, bool short, bool tiny) => Material(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: short ? 48 : 60),
+          child: Row(children: [
+            const SizedBox(width: 16),
+            Expanded(
+                child: TextField(
+              controller: input,
+              minLines: 1,
+              maxLines: tiny
+                  ? 1
+                  : short
+                      ? 2
+                      : 4,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.newline,
+              onTap: () {
+                if (page == _Page.dialogue) bottom();
+              },
+              style: TextStyle(fontSize: 15, color: p.textPrimary),
+              decoration: InputDecoration(
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  counterText: '',
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  hintText: 'Задай вопрос…',
+                  hintStyle: TextStyle(fontSize: 15, color: p.textSecondary)),
+            )),
+            IconButton(
+                tooltip: busy ? 'Остановить' : 'Отправить',
+                onPressed: busy ? stop : () => ask(input.text),
+                icon: busy
+                    ? Icon(Icons.stop_rounded, color: p.accent)
+                    : DesignIcon('send', size: 22, color: p.accent)),
+            const SizedBox(width: 2),
+          ]),
+        ),
+      );
 }

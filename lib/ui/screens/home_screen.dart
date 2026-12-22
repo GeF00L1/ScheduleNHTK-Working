@@ -18,7 +18,8 @@ import '../widgets/linear_ui.dart';
 import 'group_pick_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({this.onSchedule, super.key});
+  final VoidCallback? onSchedule;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
