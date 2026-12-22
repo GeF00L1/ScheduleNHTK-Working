@@ -84,9 +84,9 @@ class SyncService {
           await _client.get('/${Uri.encodeComponent(group)}.html', etag: force ? null : groupEtag);
 
       var changes = <ChangeRecord>[];
-      if (!groupRes.notModified && (groupRes.body ?? '').isNotEmpty) {
-        final fresh = ScheduleParser.parseGroupPage(groupRes.body!);
-        if (fresh.isEmpty && !groupRes.body!.contains('table.расписание')) {
+      if (!groupRes.notModified) {
+        final fresh = ScheduleParser.parseGroupPage(groupRes.body ?? '');
+        if (fresh.isEmpty) {
           throw ParseError();
         }
         final old = await _repo.lessonsForGroup(group);
@@ -171,6 +171,9 @@ class SyncService {
     final res = await _client.get(path, etag: existing?.etag);
     if (res.notModified) return true;
     final lessons = ScheduleParser.parseGroupPage(res.body ?? '');
+    if (!lessons.any((l) => l.startMs >= startMs && l.startMs < endMs)) {
+      return false;
+    }
     await _repo.replaceGroupLessonsInRange(group, lessons, startMs, endMs);
     await _db.saveWeekSource(weekStartKey, path, res.etag);
     return true;
