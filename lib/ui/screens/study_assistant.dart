@@ -697,12 +697,7 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
                         const SizedBox(height: 12),
                         if (answer.isNotEmpty)
                           if (cloud && !loading)
-                            MarkdownBody(
-                              data: answer,
-                              selectable: true,
-                              imageBuilder: (uri, title, alt) =>
-                                  Text(alt ?? ''),
-                            )
+                            AiMarkdown(answer)
                           else
                             SelectableText(answer,
                                 style: TextStyle(
@@ -785,4 +780,48 @@ class _StudyAssistantState extends ConsumerState<StudyAssistant> {
           ]),
         ),
       );
+}
+
+class AiMarkdown extends StatelessWidget {
+  const AiMarkdown(this.answer, {super.key});
+  final String answer;
+
+  @override
+  Widget build(BuildContext context) {
+    // flutter_markdown_plus uses the SDK Material theme, while the app
+    // provides its own material_ui theme. Pass the chat palette explicitly.
+    final p = LinearPalette.of(context);
+    final body = Theme.of(context)
+        .textTheme
+        .bodyMedium!
+        .copyWith(color: p.textPrimary, fontSize: 14, height: 1.55);
+    final heading = body.copyWith(fontWeight: FontWeight.w700);
+    final panel = BoxDecoration(
+        color: p.elevatedSurface, borderRadius: BorderRadius.circular(8));
+    return MarkdownBody(
+      data: answer,
+      selectable: true,
+      styleSheet: MarkdownStyleSheet(
+        p: body,
+        h1: heading.copyWith(fontSize: 21),
+        h2: heading.copyWith(fontSize: 19),
+        h3: heading.copyWith(fontSize: 17),
+        h4: heading,
+        h5: heading,
+        h6: heading,
+        a: body.copyWith(color: p.accent),
+        listBullet: body,
+        checkbox: body.copyWith(color: p.accent),
+        tableHead: heading,
+        tableBody: body,
+        tableBorder: TableBorder.all(color: p.divider),
+        blockquote: body,
+        blockquoteDecoration: panel,
+        code: body.copyWith(
+            fontFamily: 'monospace', backgroundColor: p.elevatedSurface),
+        codeblockDecoration: panel,
+      ),
+      imageBuilder: (uri, title, alt) => Text(alt ?? '', style: body),
+    );
+  }
 }
