@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'group_pick_screen.dart';
+import 'changes_screen.dart';
+import '../widgets/page_heading.dart';
 
 import '../../core/errors.dart';
 import '../../core/countdown.dart';
@@ -71,254 +73,274 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final p = LinearPalette.of(context);
     final layout = ScreenLayout.of(context);
-    final width = layout.width;
+    final short = MediaQuery.sizeOf(context).height < 520;
+    final tiny = MediaQuery.sizeOf(context).height < 395;
+    final margin = layout.horizontalMargin;
 
     final teacher = widget.teacher;
     final selectedWeekKey =
         weekStartKeyOf(collegeMidnightMsOfDayKey(selectedDayKey));
 
     final day = collegeTime(collegeMidnightMsOfDayKey(selectedDayKey));
-    final dayLabel =
-        '${fullDateRu(day.weekday, day.day, day.month)} ${day.year}';
-
+    const months = [
+      'Январь',
+      'Февраль',
+      'Март',
+      'Апрель',
+      'Май',
+      'Июнь',
+      'Июль',
+      'Август',
+      'Сентябрь',
+      'Октябрь',
+      'Ноябрь',
+      'Декабрь'
+    ];
+    final monthLabel = '${months[day.month - 1]} ${day.year}';
     final monday = collegeTime(collegeMidnightMsOfDayKey(selectedWeekKey));
     final sunday = monday.add(const Duration(days: 6));
     final weekLabel =
         '${dayMonthRu(monday.day, monday.month)} — ${dayMonthRu(sunday.day, sunday.month)} ${sunday.year}';
 
-    final isToday = selectedDayKey == dayKeyOf(nowInCollegeTzMs());
-    final isThisWeek = selectedWeekKey == weekStartKeyOf(nowInCollegeTzMs());
-    final iconOnlySegments = width < (teacher == null ? 390 : 450);
-
+    final group =
+        teacher == null ? ref.watch(selectedGroupProvider).value : null;
+    void pickGroup() => Navigator.of(context).push(MaterialPageRoute<String>(
+        builder: (_) => const GroupPickScreen(fromSettings: true)));
+    final history = RoundAction(
+        label: 'История изменений',
+        icon: LucideIcons.history,
+        onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ChangesScreen())));
+    final controls = LinearSegmentedControl<bool>(
+        selected: _weekMode,
+        onChanged: (v) => setState(() => _weekMode = v),
+        segments: const [
+          LinearSegment<bool>(value: false, label: 'День', tooltip: 'День'),
+          LinearSegment<bool>(value: true, label: 'Неделя', tooltip: 'Неделя'),
+        ]);
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leadingWidth: teacher == null ? null : 40,
-        leading: teacher == null
-            ? null
-            : IconButton(
-                tooltip: 'Назад',
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(LucideIcons.chevronLeft, size: 17),
-              ),
-        titleSpacing: 0,
-        title: Align(
-          alignment: Alignment.center,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: ScreenLayout.maxContentWidth,
-            ),
-            child: Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: layout.horizontalMargin),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text('Расписание', maxLines: 1),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (!(_weekMode ? isThisWeek : isToday)) ...[
-                    IconButton(
-                      tooltip: 'К текущему дню',
-                      icon: const Icon(LucideIcons.calendarCheck, size: 15.5),
-                      onPressed: () => _selectDay(dayKeyOf(nowInCollegeTzMs())),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  LinearSegmentedControl<bool>(
-                    iconOnly: iconOnlySegments,
-                    selected: _weekMode,
-                    onChanged: (v) {
-                      setState(() => _weekMode = v);
-                    },
-                    segments: const [
-                      LinearSegment<bool>(
-                        value: false,
-                        label: 'День',
-                        icon: LucideIcons.layoutList,
-                        tooltip: 'День',
-                      ),
-                      LinearSegment<bool>(
-                        value: true,
-                        label: 'Неделя',
-                        icon: LucideIcons.calendarDays,
-                        tooltip: 'Неделя',
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          ResponsiveBody(
-            child: Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: layout.horizontalMargin),
-              child: LinearSurface(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(children: [
-                  Expanded(
-                      child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(teacher == null ? 'МОЯ ГРУППА' : 'ПРЕПОДАВАТЕЛЬ',
-                          style: theme.textTheme.labelSmall),
-                      Text(
-                          teacher?.name ??
-                              ref.watch(selectedGroupProvider).value ??
-                              'Не выбрана',
-                          style: teacher == null
-                              ? theme.textTheme.titleLarge
-                              : theme.textTheme.titleMedium),
-                    ],
-                  )),
-                  TextButton(
-                    onPressed: teacher != null
-                        ? () => Navigator.of(context).maybePop()
-                        : () => Navigator.of(context).push<String>(
-                              MaterialPageRoute(
-                                  builder: (_) => const GroupPickScreen(
-                                      fromSettings: true)),
-                            ),
-                    child: const Text('Сменить'),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-          if (!_weekMode)
-            ResponsiveBody(
-                child: Padding(
-              padding: EdgeInsets.symmetric(
-                  horizontal: layout.horizontalMargin, vertical: 12),
-              child: Row(children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(child: Builder(builder: (context) {
-                    final date = monday.add(Duration(days: i));
-                    final key = dayKeyOf(date.millisecondsSinceEpoch);
-                    final selected = key == selectedDayKey;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: Semantics(
-                        selected: selected,
-                        child: Material(
-                          color: selected ? p.accent : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () => _selectDay(key),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Column(children: [
-                                Text(
-                                    const [
-                                      'ПН',
-                                      'ВТ',
-                                      'СР',
-                                      'ЧТ',
-                                      'ПТ',
-                                      'СБ',
-                                      'ВС'
-                                    ][i],
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                        color: selected
-                                            ? p.background
-                                            : p.textSecondary)),
-                                const SizedBox(height: 4),
-                                Text('${date.day}',
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                            color: selected
-                                                ? p.background
-                                                : p.textPrimary)),
-                                if (teacher != null)
-                                  Container(
-                                    margin: const EdgeInsets.only(top: 3),
-                                    width: 4,
-                                    height: 4,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: teacher.days.contains(key)
-                                          ? (selected ? p.background : p.accent)
-                                          : Colors.transparent,
-                                    ),
-                                  ),
-                              ]),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  })),
-              ]),
-            )),
-          // Date shifting and archive navigation are retained.
-          Container(
-            decoration: BoxDecoration(
-              color: p.background,
-              border: Border(bottom: BorderSide(color: p.divider, width: 1)),
-            ),
-            child: ResponsiveBody(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: (layout.horizontalMargin - 6).clamp(4.0, 20.0),
-                  vertical: 4,
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip:
-                          _weekMode ? 'Предыдущая неделя' : 'Предыдущий день',
-                      onPressed: () => _shift(_weekMode ? -7 : -1),
-                      icon: const Icon(LucideIcons.chevronLeft, size: 16),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _weekMode ? weekLabel : dayLabel,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: p.textPrimary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip:
-                          _weekMode ? 'Следующая неделя' : 'Следующий день',
-                      onPressed: () => _shift(_weekMode ? 7 : 1),
-                      icon: const Icon(LucideIcons.chevronRight, size: 16),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: ResponsiveBody(
-              child: _weekMode
-                  ? _WeekView(weekKey: selectedWeekKey, teacher: teacher)
-                  : _DayView(dayKey: selectedDayKey, teacher: teacher),
-            ),
-          ),
-        ],
-      ),
-    );
+        body: SafeArea(
+            bottom: teacher != null,
+            child: Column(children: [
+              ResponsiveBody(
+                  child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: margin),
+                      child: Column(children: [
+                        if (teacher == null && !short)
+                          PageHeading(
+                              caption: 'Группа ${group ?? "не выбрана"}',
+                              title: 'Расписание',
+                              action: history,
+                              onCaption: pickGroup)
+                        else if (teacher != null) ...[
+                          Row(children: [
+                            RoundAction(
+                                label: 'Назад',
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop()),
+                            const SizedBox(width: 10),
+                            Expanded(
+                                child: FittedBox(
+                                    alignment: Alignment.centerLeft,
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                        short
+                                            ? teacher.name
+                                            : 'Расписание преподавателя',
+                                        style: TextStyle(
+                                            fontSize: 19,
+                                            fontWeight: FontWeight.w800,
+                                            color: p.textPrimary)))),
+                            if (short)
+                              TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
+                                  child: const Text('Сменить')),
+                          ]),
+                          if (!short)
+                            Container(
+                                margin:
+                                    const EdgeInsets.only(top: 10, bottom: 10),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                    color: p.accentSubtle,
+                                    borderRadius: BorderRadius.circular(24)),
+                                child: Row(children: [
+                                  if (!layout.isCompact) ...[
+                                    CircleAvatar(
+                                        radius: 24,
+                                        backgroundColor: p.accent,
+                                        child: Text(
+                                            teacherInitials(teacher.name),
+                                            style: TextStyle(
+                                                color: p.inverse,
+                                                fontWeight: FontWeight.w700))),
+                                    const SizedBox(width: 12)
+                                  ],
+                                  Expanded(
+                                      child: Text(teacher.name,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                              color: p.textPrimary))),
+                                  TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(context).maybePop(),
+                                      child: const Text('Сменить')),
+                                ])),
+                        ],
+                        if (short && teacher == null)
+                          Row(children: [
+                            Expanded(child: controls),
+                            const SizedBox(width: 8),
+                            history
+                          ])
+                        else
+                          controls,
+                        Row(children: [
+                          IconButton(
+                              tooltip: _weekMode
+                                  ? 'Предыдущая неделя'
+                                  : 'Предыдущий день',
+                              onPressed: () => _shift(_weekMode ? -7 : -1),
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(LucideIcons.chevronLeft,
+                                  size: 17)),
+                          Expanded(
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                      _weekMode ? weekLabel : monthLabel,
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          color: p.textSecondary,
+                                          fontWeight: FontWeight.w600)))),
+                          IconButton(
+                              tooltip: _weekMode
+                                  ? 'Следующая неделя'
+                                  : 'Следующий день',
+                              onPressed: () => _shift(_weekMode ? 7 : 1),
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(LucideIcons.chevronRight,
+                                  size: 17)),
+                          Tooltip(
+                              message: 'К текущему дню',
+                              child: TextButton(
+                                  style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 5),
+                                      visualDensity: VisualDensity.compact),
+                                  onPressed: () =>
+                                      _selectDay(dayKeyOf(nowInCollegeTzMs())),
+                                  child: const Text('Сегодня',
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700)))),
+                        ]),
+                        if (!_weekMode && !tiny)
+                          Row(children: [
+                            for (var i = 0; i < 7; i++) ...[
+                              if (i != 0)
+                                SizedBox(width: layout.isCompact ? 4 : 7),
+                              Expanded(child: Builder(builder: (context) {
+                                final date = monday.add(Duration(days: i));
+                                final key =
+                                    dayKeyOf(date.millisecondsSinceEpoch);
+                                final selected = key == selectedDayKey;
+                                return Semantics(
+                                    selected: selected,
+                                    button: true,
+                                    label: fullDateRu(
+                                        date.weekday, date.day, date.month),
+                                    child: Material(
+                                        color: selected ? p.accent : p.surface,
+                                        borderRadius: BorderRadius.circular(
+                                            layout.isCompact ? 15 : 20),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: InkWell(
+                                            onTap: () => _selectDay(key),
+                                            child: SizedBox(
+                                                height: short
+                                                    ? 50
+                                                    : layout.isCompact
+                                                        ? 60
+                                                        : 72,
+                                                child: ExcludeSemantics(
+                                                    child: Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 2,
+                                                                vertical: 4),
+                                                        child: FittedBox(
+                                                            fit: BoxFit
+                                                                .scaleDown,
+                                                            child: Column(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .min,
+                                                                children: [
+                                                                  Text(
+                                                                      const [
+                                                                        'Пн',
+                                                                        'Вт',
+                                                                        'Ср',
+                                                                        'Чт',
+                                                                        'Пт',
+                                                                        'Сб',
+                                                                        'Вс'
+                                                                      ][i],
+                                                                      style: TextStyle(
+                                                                          fontSize:
+                                                                              12,
+                                                                          fontWeight: FontWeight
+                                                                              .w600,
+                                                                          color: selected
+                                                                              ? p.inverse
+                                                                              : p.textSecondary)),
+                                                                  Text(
+                                                                      date.day
+                                                                          .toString(),
+                                                                      style: TextStyle(
+                                                                          fontSize: layout.isCompact
+                                                                              ? 17
+                                                                              : 20,
+                                                                          fontWeight: FontWeight
+                                                                              .w800,
+                                                                          color: selected
+                                                                              ? p.inverse
+                                                                              : p.textPrimary)),
+                                                                  if (teacher !=
+                                                                      null)
+                                                                    Container(
+                                                                        width:
+                                                                            4,
+                                                                        height:
+                                                                            4,
+                                                                        decoration: BoxDecoration(
+                                                                            shape: BoxShape
+                                                                                .circle,
+                                                                            color: teacher.days.contains(key)
+                                                                                ? (selected ? p.inverse : p.accent)
+                                                                                : Colors.transparent))
+                                                                ]))))))));
+                              })),
+                            ],
+                          ]),
+                      ]))),
+              Expanded(
+                  child: ResponsiveBody(
+                      child: _weekMode
+                          ? _WeekView(
+                              weekKey: selectedWeekKey, teacher: teacher)
+                          : _DayView(
+                              dayKey: selectedDayKey, teacher: teacher))),
+            ])));
   }
 
   void _shift(int days) => _selectDay(dayKeyPlus(selectedDayKey, days));
@@ -405,10 +427,21 @@ class _DayViewState extends ConsumerState<_DayView> {
         final showTimer = widget.dayKey == dayKeyOf(nowMs) && target != null;
         final online = ref.watch(connectivityProvider).value ?? true;
         final margin = ScreenLayout.of(context).horizontalMargin;
+        final date = collegeTime(lessons.first.startMs);
+        final count = lessons.map((l) => l.startMs).toSet().length;
+        final word = count == 1
+            ? 'пара'
+            : count < 5
+                ? 'пары'
+                : 'пар';
+        final last = collegeTime(
+            lessons.map((l) => l.endMs).reduce((a, b) => a > b ? a : b));
+        final p = LinearPalette.of(context);
         final dayItems = buildDayLessonWidgetsWithBreaks(
           lessons: lessons,
           nowMs: nowMs,
-          highlightNextStartMs: next?.startMs,
+          highlightNextStartMs:
+              timer.currentLesson == null ? next?.startMs : null,
           onTapLesson: (l) => showLessonDetails(context, l),
         );
         return RefreshIndicator(
@@ -428,7 +461,44 @@ class _DayViewState extends ConsumerState<_DayView> {
                   child:
                       const Text('Нет сети · показано сохранённое расписание'),
                 ),
+              Padding(
+                  padding: EdgeInsets.fromLTRB(margin, 6, margin, 14),
+                  child: Row(children: [
+                    Expanded(
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                                fullDateRu(date.weekday, date.day, date.month),
+                                style: TextStyle(
+                                    color: p.textPrimary,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800)))),
+                    const SizedBox(width: 8),
+                    Text('$count $word',
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: p.accent,
+                            fontWeight: FontWeight.w700)),
+                  ])),
               ...dayItems,
+              Container(
+                  margin: EdgeInsets.symmetric(horizontal: margin),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(20)),
+                  child: Row(children: [
+                    Expanded(
+                        child: Text('Конец занятий',
+                            style: TextStyle(
+                                color: p.textSecondary, fontSize: 14))),
+                    Text(hhmm(last.hour, last.minute),
+                        style: TextStyle(
+                            color: p.accent,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800)),
+                  ])),
               if (showTimer)
                 LinearSurface(
                   margin: EdgeInsets.fromLTRB(margin, 16, margin, 0),
