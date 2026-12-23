@@ -18,6 +18,8 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/app_update_card.dart';
 import '../widgets/linear_ui.dart';
+import '../widgets/page_heading.dart';
+import '../widgets/design_icon.dart';
 import 'changes_screen.dart';
 import 'group_pick_screen.dart';
 
@@ -29,139 +31,225 @@ class SettingsScreen extends ConsumerWidget {
     final p = LinearPalette.of(context);
     final group = ref.watch(selectedGroupProvider).value;
     final settings =
-        ref.watch(settingsProvider).value ?? const AppSettingsData();
-    final lastSync = ref.watch(lastSyncInfoProvider).value;
+        ref.watch(settingsProvider).valueOrNull ?? const AppSettingsData();
+    final syncInfo = ref.watch(lastSyncInfoProvider);
+    final lastSync = syncInfo.valueOrNull;
     final syncStatus = ref.watch(syncStatusProvider);
     final layout = ScreenLayout.of(context);
     final marginH = layout.horizontalMargin;
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        titleSpacing: 0,
-        title: Align(
-          alignment: Alignment.center,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: ScreenLayout.maxContentWidth,
-            ),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: marginH),
-              child: const Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Настройки'),
-              ),
-            ),
-          ),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(0, 6, 0, 28),
+        body: SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
         children: [
           ResponsiveBody(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _SectionTitle('Учебная группа', marginH: marginH),
+                Padding(
+                    padding: EdgeInsets.symmetric(horizontal: marginH),
+                    child: PageHeading(
+                        caption: 'Расписание НХТК',
+                        title: 'Настройки',
+                        action: RoundAction(
+                            label: 'История изменений расписания',
+                            icon: LucideIcons.history,
+                            onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                    builder: (_) => const ChangesScreen()))))),
+                Container(
+                    margin: EdgeInsets.symmetric(horizontal: marginH),
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+                    decoration: BoxDecoration(
+                        color: p.accentSubtle,
+                        borderRadius: BorderRadius.circular(30)),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  children: [
+                                    Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 6),
+                                        decoration: BoxDecoration(
+                                            color: p.accent,
+                                            borderRadius:
+                                                BorderRadius.circular(20)),
+                                        child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(LucideIcons.users,
+                                                  size: 16, color: p.inverse),
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                  child: Text('Моя группа',
+                                                      style: TextStyle(
+                                                          color: p.inverse,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          fontSize: 13)))
+                                            ])),
+                                    TextButton(
+                                        style: TextButton.styleFrom(
+                                            padding: EdgeInsets.zero),
+                                        onPressed: () => Navigator.of(context)
+                                            .push(MaterialPageRoute<String>(
+                                                builder: (_) =>
+                                                    const GroupPickScreen(
+                                                        fromSettings: true))),
+                                        child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text('Сменить',
+                                                  style: TextStyle(
+                                                      color: p.accent,
+                                                      fontWeight:
+                                                          FontWeight.w700)),
+                                              const SizedBox(width: 6),
+                                              DesignIcon('arrow',
+                                                  size: 18, color: p.accent)
+                                            ])),
+                                  ])),
+                          Text(group ?? 'Не выбрана',
+                              style: TextStyle(
+                                  color: p.textPrimary,
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w800)),
+                          Divider(
+                              height: 26,
+                              color: p.accent.withValues(alpha: .26)),
+                          Row(children: [
+                            Icon(
+                                (lastSync?.ok ?? false)
+                                    ? LucideIcons.cloudCheck
+                                    : LucideIcons.cloudOff,
+                                color: p.accent,
+                                size: 21),
+                            const SizedBox(width: 10),
+                            Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Text('Расписание и объявления',
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.textPrimary)),
+                                  Text(
+                                      syncInfo.hasError
+                                          ? 'Не удалось прочитать время обновления'
+                                          : lastSync?.ms == null
+                                              ? 'Ещё не обновлялись'
+                                              : formatDateTimeCollege(
+                                                  lastSync!.ms!),
+                                      style: TextStyle(
+                                          fontSize: 13, color: p.textSecondary))
+                                ])),
+                            IconButton(
+                                tooltip: 'Обновить расписание и объявления',
+                                color: p.accent,
+                                onPressed: syncStatus.running
+                                    ? null
+                                    : () => ref
+                                        .read(syncStatusProvider.notifier)
+                                        .runSync(force: true),
+                                icon: syncStatus.running
+                                    ? const SizedBox.square(
+                                        dimension: 18,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2))
+                                    : const Icon(LucideIcons.refreshCw,
+                                        size: 20)),
+                          ]),
+                          if (lastSync?.error != null)
+                            Text(lastSync!.error!,
+                                style: TextStyle(
+                                    color: p.textSecondary, fontSize: 13))
+                        ])),
+                _SectionTitle('Основные', marginH: marginH),
                 LinearSurface(
-                  margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
+                  margin:
+                      EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
                   padding: EdgeInsets.zero,
                   child: _SettingsRow(
-                    icon: LucideIcons.users,
-                    title: 'Текущая группа',
-                    subtitle: group ?? 'Не выбрана',
-                    trailing: OutlinedButton(
-                      onPressed: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute<String>(
-                            builder: (_) =>
-                                const GroupPickScreen(fromSettings: true),
+                    icon: LucideIcons.clock,
+                    title: 'Расписание',
+                    subtitle: 'Автообновление',
+                    trailing: LinearDropdown<SyncInterval>(
+                      value: settings.syncInterval,
+                      selectedLabel: settings.syncInterval.minutes == null
+                          ? 'При запуске'
+                          : '${settings.syncInterval.minutes} мин',
+                      options: [
+                        for (final v in SyncInterval.values)
+                          LinearMenuOption<SyncInterval>(
+                            value: v,
+                            label: v.title,
+                            subtitle: v == SyncInterval.startupOnly
+                                ? 'Фоновое обновление отключено'
+                                : null,
                           ),
+                      ],
+                      onChanged: (selected) async {
+                        await ref
+                            .read(settingsProvider.notifier)
+                            .setSyncInterval(selected);
+                        await registerOrUpdatePeriodicSync(
+                          ref.read(settingsProvider).value ?? settings,
                         );
                       },
-                      child: const Text('Сменить'),
                     ),
                   ),
                 ),
-
-                _SectionTitle('Синхронизация', marginH: marginH),
                 LinearSurface(
-                  margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
+                  margin:
+                      EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
                   padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      _SettingsRow(
-                        icon: LucideIcons.refreshCw,
-                        leadingOverride: syncStatus.running
-                            ? const SizedBox(
-                                width: 15,
-                                height: 15,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 1.8),
-                              )
-                            : null,
-                        title: 'Обновить расписание и объявления',
-                        onTap: syncStatus.running
-                            ? null
-                            : () => ref
-                                .read(syncStatusProvider.notifier)
-                                .runSync(force: true),
-                        trailing: Icon(
-                          LucideIcons.chevronRight,
-                          size: 14,
-                          color: p.textTertiary,
+                  child: _SettingsRow(
+                    icon: settings.themeOption == ThemeOption.light
+                        ? LucideIcons.sun
+                        : (settings.themeOption == ThemeOption.dark
+                            ? LucideIcons.moon
+                            : LucideIcons.monitor),
+                    title: 'Оформление',
+                    subtitle: 'Тема интерфейса',
+                    trailing: LinearDropdown<ThemeOption>(
+                      value: settings.themeOption,
+                      options: const [
+                        LinearMenuOption(
+                          value: ThemeOption.dark,
+                          label: 'Тёмная',
+                          icon: LucideIcons.moon,
                         ),
-                      ),
-                      Divider(height: 1, color: p.divider),
-                      _SettingsRow(
-                        icon: LucideIcons.clock,
-                        title: 'Фоновое обновление',
-                        subtitle: 'Периодичность проверки расписания',
-                        trailing: LinearDropdown<SyncInterval>(
-                          value: settings.syncInterval,
-                          options: [
-                            for (final v in SyncInterval.values)
-                              LinearMenuOption<SyncInterval>(
-                                value: v,
-                                label: v.title,
-                                subtitle: v == SyncInterval.startupOnly
-                                    ? 'Фоновое обновление отключено'
-                                    : null,
-                              ),
-                          ],
-                          onChanged: (selected) async {
-                            await ref
-                                .read(settingsProvider.notifier)
-                                .setSyncInterval(selected);
-                            await registerOrUpdatePeriodicSync(
-                              ref.read(settingsProvider).value ?? settings,
-                            );
-                          },
+                        LinearMenuOption(
+                          value: ThemeOption.light,
+                          label: 'Светлая',
+                          icon: LucideIcons.sun,
                         ),
-                      ),
-                      Divider(height: 1, color: p.divider),
-                      _SettingsRow(
-                        icon: (lastSync?.ok ?? false)
-                            ? LucideIcons.cloudCheck
-                            : LucideIcons.cloudOff,
-                        iconColor:
-                            (lastSync?.ok ?? false) ? p.statusLive : null,
-                        title: 'Последняя синхронизация',
-                        subtitle: lastSync == null || lastSync.ms == null
-                            ? 'Ещё не выполнялась'
-                            : '${formatDateTimeCollege(lastSync.ms!)}'
-                                '${lastSync.error != null ? '\nОшибка: ${lastSync.error}' : ''}',
-                      ),
-                    ],
+                        LinearMenuOption(
+                          value: ThemeOption.system,
+                          label: 'Системная',
+                          icon: LucideIcons.monitor,
+                        ),
+                      ],
+                      onChanged: (v) {
+                        ref.read(settingsProvider.notifier).setThemeOption(v);
+                      },
+                    ),
                   ),
                 ),
-
-                _SectionTitle('Обновление', marginH: marginH),
-                AppUpdateCard(marginH: marginH),
-
                 _SectionTitle('Уведомления', marginH: marginH),
                 LinearSurface(
-                  margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
+                  margin:
+                      EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
@@ -169,8 +257,8 @@ class SettingsScreen extends ConsumerWidget {
                         icon: settings.notificationsEnabled
                             ? LucideIcons.bell
                             : LucideIcons.bellOff,
-                        title: 'Уведомления',
-                        subtitle: 'Объявления, напоминания о парах и изменениях расписания',
+                        title: 'Все уведомления',
+                        subtitle: 'Объявления и изменения',
                         trailing: LinearSwitch(
                           value: settings.notificationsEnabled,
                           onChanged: (v) async {
@@ -189,7 +277,8 @@ class SettingsScreen extends ConsumerWidget {
                         Divider(height: 1, color: p.divider),
                         _SettingsRow(
                           icon: LucideIcons.alarmClock,
-                          title: 'Напоминать до начала пары',
+                          title: 'Напоминание',
+                          subtitle: 'До начала пары',
                           trailing: LinearDropdown<int>(
                             value: settings.remindMinutesBefore,
                             options: const [
@@ -260,48 +349,12 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-
-                _SectionTitle('Оформление', marginH: marginH),
-                LinearSurface(
-                  margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
-                  padding: EdgeInsets.zero,
-                  child: _SettingsRow(
-                    icon: settings.themeOption == ThemeOption.light
-                        ? LucideIcons.sun
-                        : (settings.themeOption == ThemeOption.dark
-                            ? LucideIcons.moon
-                            : LucideIcons.monitor),
-                    title: 'Тема интерфейса',
-                    subtitle: 'Палитра поверхностей и контраста',
-                    trailing: LinearDropdown<ThemeOption>(
-                      value: settings.themeOption,
-                      options: const [
-                        LinearMenuOption(
-                          value: ThemeOption.dark,
-                          label: 'Тёмная',
-                          icon: LucideIcons.moon,
-                        ),
-                        LinearMenuOption(
-                          value: ThemeOption.light,
-                          label: 'Светлая',
-                          icon: LucideIcons.sun,
-                        ),
-                        LinearMenuOption(
-                          value: ThemeOption.system,
-                          label: 'Системная',
-                          icon: LucideIcons.monitor,
-                        ),
-                      ],
-                      onChanged: (v) {
-                        ref.read(settingsProvider.notifier).setThemeOption(v);
-                      },
-                    ),
-                  ),
-                ),
-
+                _SectionTitle('Обновление', marginH: marginH),
+                AppUpdateCard(marginH: marginH),
                 _SectionTitle('Данные и справка', marginH: marginH),
                 LinearSurface(
-                  margin: EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
+                  margin:
+                      EdgeInsets.symmetric(horizontal: marginH, vertical: 4),
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
@@ -356,7 +409,8 @@ class SettingsScreen extends ConsumerWidget {
                           size: 14,
                           color: p.textTertiary,
                         ),
-                        onTap: () => _openUrl(context, 'https://t.me/schedulenhtk'),
+                        onTap: () =>
+                            _openUrl(context, 'https://t.me/schedulenhtk'),
                       ),
                       Divider(height: 1, color: p.divider),
                       _SettingsRow(
@@ -378,7 +432,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _notifToggleRow(
@@ -502,8 +556,6 @@ class _SettingsRow extends StatefulWidget {
     required this.title,
     this.subtitle,
     this.icon,
-    this.iconColor,
-    this.leadingOverride,
     this.trailing,
     this.onTap,
     this.compact = false,
@@ -512,8 +564,6 @@ class _SettingsRow extends StatefulWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
-  final Color? iconColor;
-  final Widget? leadingOverride;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool compact;
@@ -535,24 +585,23 @@ class _SettingsRowState extends State<_SettingsRow> {
       duration: AppTheme.fastDuration,
       color: interactive && _hovered ? p.hoverSurface : Colors.transparent,
       padding: EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: widget.compact ? 8.5 : 10,
+        horizontal: 14,
+        vertical: widget.compact ? 9 : 14,
       ),
       child: Row(
         children: [
-          if (widget.leadingOverride != null) ...[
-            SizedBox(
-              width: 18,
-              child: Center(child: widget.leadingOverride),
-            ),
-            const SizedBox(width: 10),
-          ] else if (widget.icon != null) ...[
+          if (widget.icon != null) ...[
             Icon(
               widget.icon,
-              size: 15.5,
-              color: widget.iconColor ?? p.textSecondary,
+              size: 21,
+              color: p.accent,
             ),
-            const SizedBox(width: 10),
+            Container(
+                width: 3,
+                height: 42,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                    color: p.accent, borderRadius: BorderRadius.circular(4))),
           ],
           Expanded(
             child: Column(
@@ -561,8 +610,8 @@ class _SettingsRowState extends State<_SettingsRow> {
                 Text(
                   widget.title,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontSize: widget.compact ? 14 : 16,
+                    fontWeight: FontWeight.w700,
                     color: p.textPrimary,
                   ),
                 ),
@@ -580,7 +629,10 @@ class _SettingsRowState extends State<_SettingsRow> {
           ),
           if (widget.trailing != null) ...[
             const SizedBox(width: 10),
-            widget.trailing!,
+            ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .31),
+                child: widget.trailing!),
           ],
         ],
       ),
@@ -610,12 +662,13 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = LinearPalette.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(marginH + 2, 14, marginH + 2, 5),
+      padding: EdgeInsets.fromLTRB(marginH, 21, marginH, 7),
       child: Text(
         title,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: p.textSecondary,
-              fontWeight: FontWeight.w600,
+              color: p.textPrimary,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
             ),
       ),
     );
