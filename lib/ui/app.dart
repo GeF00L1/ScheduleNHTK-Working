@@ -395,7 +395,7 @@ class _LinearSidebar extends StatelessWidget {
                       GestureDetector(
                         onTap: () {
                           Navigator.of(context).push(
-                            MaterialPageRoute<void>(
+                            MaterialPageRoute<String>(
                               builder: (_) =>
                                   const GroupPickScreen(fromSettings: true),
                             ),

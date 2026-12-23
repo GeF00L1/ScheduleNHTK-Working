@@ -4,6 +4,8 @@ import '../lucide_icons.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import 'linear_ui.dart';
+import 'design_icon.dart';
+import 'page_heading.dart';
 
 /// Общий поиск и выбор группы или преподавателя.
 class SchedulePicker<T> extends StatefulWidget {
@@ -14,10 +16,11 @@ class SchedulePicker<T> extends StatefulWidget {
     required this.onSelected,
     required this.title,
     required this.hint,
-    required this.icon,
+    required this.caption,
+    this.onBack,
+    this.teacher = false,
     required this.loading,
     required this.retry,
-    this.description,
     this.selected,
     this.error,
     this.saving = false,
@@ -28,10 +31,11 @@ class SchedulePicker<T> extends StatefulWidget {
   final ValueChanged<T> onSelected;
   final String title;
   final String hint;
-  final IconData icon;
+  final String caption;
+  final VoidCallback? onBack;
+  final bool teacher;
   final bool loading;
   final VoidCallback retry;
-  final String? description;
   final T? selected;
   final String? error;
   final bool saving;
@@ -42,6 +46,7 @@ class SchedulePicker<T> extends StatefulWidget {
 
 class _SchedulePickerState<T> extends State<SchedulePicker<T>> {
   final search = TextEditingController();
+  T? pending;
 
   @override
   void dispose() {
@@ -54,117 +59,232 @@ class _SchedulePickerState<T> extends State<SchedulePicker<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final p = LinearPalette.of(context);
     final layout = ScreenLayout.of(context);
     final margin = layout.horizontalMargin;
-    if (widget.loading && widget.entries.isEmpty) {
-      return const Center(
-          child: SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 1.8)));
-    }
-    if (widget.error != null) {
-      return ScheduleLoadError(message: widget.error!, retry: widget.retry);
-    }
     final query = normalize(search.text);
     final filtered = widget.entries
         .where((entry) => normalize(widget.label(entry)).contains(query))
         .toList()
       ..sort((a, b) =>
           normalize(widget.label(a)).compareTo(normalize(widget.label(b))));
+    final selected = pending ?? widget.selected;
+    final active = selected != null && widget.entries.contains(selected);
+    final header = Row(children: [
+      if (widget.onBack != null)
+        RoundAction(
+            label: 'Назад', onPressed: widget.saving ? null : widget.onBack),
+      const Spacer(),
+      if (widget.onBack != null)
+        RoundAction(
+            label: 'Обновить список',
+            icon: LucideIcons.refreshCw,
+            onPressed: widget.loading ? null : widget.retry),
+    ]);
+    final pageHeading = PageHeading(
+        caption: widget.caption,
+        title: widget.title,
+        action: widget.onBack != null
+            ? null
+            : RoundAction(
+                label: 'Обновить список',
+                icon: LucideIcons.refreshCw,
+                onPressed: widget.loading ? null : widget.retry));
     return ResponsiveBody(
-      maxWidth: 920,
-      child: LayoutBuilder(builder: (context, constraints) {
-        final columns = (constraints.maxWidth / 245)
-            .floor()
-            .clamp(1, layout.groupGridColumns);
-        final rowHeight = 28 + MediaQuery.textScalerOf(context).scale(16) * 1.4;
-        return CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(margin, 10, margin, 8),
-              sliver: SliverToBoxAdapter(
-                  child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.description != null) ...[
-                    Text(widget.description!,
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: p.textSecondary)),
-                    const SizedBox(height: 10),
-                  ],
-                  TextField(
-                    controller: search,
-                    onChanged: (_) => setState(() {}),
-                    style: theme.textTheme.bodyMedium,
-                    decoration: InputDecoration(
-                      hintText: widget.hint,
-                      prefixIcon: const Icon(LucideIcons.search, size: 15),
-                      prefixIconConstraints:
-                          const BoxConstraints(minWidth: 36, minHeight: 36),
-                      suffixIcon: search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Очистить поиск',
-                              icon: const Icon(LucideIcons.x, size: 15),
-                              onPressed: () => setState(search.clear),
+        maxWidth: 920,
+        child: Column(children: [
+          Expanded(
+            child: LayoutBuilder(builder: (context, constraints) {
+              final columns =
+                  (constraints.maxWidth / (widget.teacher ? 320 : 245))
+                      .floor()
+                      .clamp(1, layout.groupGridColumns);
+              final rowHeight = (widget.teacher ? 78 : 58) +
+                  (MediaQuery.textScalerOf(context).scale(16) - 16)
+                          .clamp(0, 48) *
+                      2;
+              return CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                        margin, widget.onBack == null ? 0 : 8, margin, 14),
+                    sliver: SliverToBoxAdapter(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                          if (widget.onBack != null) header,
+                          pageHeading,
+                          TextField(
+                            controller: search,
+                            onChanged: (_) => setState(() {}),
+                            style:
+                                TextStyle(fontSize: 15, color: p.textPrimary),
+                            decoration: InputDecoration(
+                              hintText: widget.hint,
+                              hintStyle: TextStyle(
+                                  color: p.textSecondary, fontSize: 15),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18, vertical: 17),
+                              fillColor: p.surface,
+                              filled: true,
+                              enabledBorder: OutlineInputBorder(
+                                  borderSide: BorderSide.none,
+                                  borderRadius: BorderRadius.circular(22)),
+                              suffixIcon: search.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Очистить поиск',
+                                      icon: const Icon(LucideIcons.x, size: 17),
+                                      onPressed: () => setState(search.clear)),
                             ),
-                    ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(children: [
+                            Expanded(
+                                child: Text(
+                                    widget.teacher
+                                        ? widget.onBack == null
+                                            ? 'Все преподаватели'
+                                            : 'Преподаватели'
+                                        : 'Группы',
+                                    style: TextStyle(
+                                        color: p.textPrimary,
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.w800))),
+                            if (widget.teacher && filtered.isNotEmpty)
+                              Text(filtered.length.toString(),
+                                  style: TextStyle(
+                                      color: p.accent,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700)),
+                          ]),
+                          if (widget.loading)
+                            const LinearProgressIndicator(minHeight: 1.5),
+                        ])),
                   ),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Flexible(
-                        child: Text(widget.title,
-                            style: theme.textTheme.labelSmall
-                                ?.copyWith(color: p.textSecondary))),
-                    const SizedBox(width: 6),
-                    LinearBadge(
-                        label: '${filtered.length}', tabularFigures: true),
-                  ]),
-                  if (widget.loading)
-                    const LinearProgressIndicator(minHeight: 1.5),
+                  if (widget.error != null)
+                    SliverToBoxAdapter(
+                        child: ScheduleLoadError(
+                            message: widget.error!, retry: widget.retry))
+                  else if (filtered.isEmpty && !widget.loading)
+                    const SliverToBoxAdapter(
+                        child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text('Ничего не найдено',
+                                textAlign: TextAlign.center)))
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(margin, 0, margin, 16),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: columns,
+                            mainAxisExtent: rowHeight.toDouble(),
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: widget.teacher ? 10 : 8),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, i) {
+                          final entry = filtered[i];
+                          final isSelected = selected == entry;
+                          final label = widget.label(entry);
+                          return Semantics(
+                              selected: isSelected,
+                              button: true,
+                              child: Material(
+                                color: isSelected ? p.accentSubtle : p.surface,
+                                clipBehavior: Clip.antiAlias,
+                                borderRadius: BorderRadius.circular(
+                                    widget.teacher ? 23 : 20),
+                                child: InkWell(
+                                    onTap: widget.saving
+                                        ? null
+                                        : () {
+                                            FocusScope.of(context).unfocus();
+                                            if (widget.teacher) {
+                                              widget.onSelected(entry);
+                                            } else {
+                                              setState(() => pending = entry);
+                                            }
+                                          },
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                          horizontal: widget.teacher ? 14 : 18),
+                                      child: Row(children: [
+                                        if (widget.teacher) ...[
+                                          CircleAvatar(
+                                              radius: 22,
+                                              backgroundColor: p.accentSubtle,
+                                              child: Text(
+                                                  teacherInitials(label),
+                                                  style: TextStyle(
+                                                      color: p.accent,
+                                                      fontSize: 16,
+                                                      fontWeight:
+                                                          FontWeight.w700))),
+                                          const SizedBox(width: 12),
+                                        ],
+                                        Expanded(
+                                            child: Text(label,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                    fontSize: widget.teacher
+                                                        ? 14
+                                                        : 16,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: isSelected
+                                                        ? p.accent
+                                                        : p.textPrimary))),
+                                        const SizedBox(width: 8),
+                                        if (isSelected)
+                                          DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                  color: p.accent,
+                                                  borderRadius: BorderRadius
+                                                      .circular(20)),
+                                              child: Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      vertical: 6,
+                                                      horizontal: 12),
+                                                  child: Text('Выбрана',
+                                                      style: TextStyle(
+                                                          color: p.inverse,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          fontSize: 12))))
+                                        else
+                                          DesignIcon('arrow',
+                                              size: 22, color: p.accent),
+                                      ]),
+                                    )),
+                              ));
+                        },
+                      ),
+                    ),
                 ],
-              )),
-            ),
-            if (filtered.isEmpty)
-              SliverToBoxAdapter(
-                  child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Ничего не найдено',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium),
-              ))
-            else
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(margin, 0, margin, 20),
-                sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      mainAxisExtent: rowHeight,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 6),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, i) {
-                    final entry = filtered[i];
-                    return _EntryTile(
-                      code: widget.label(entry),
-                      icon: widget.icon,
-                      isSelected: entry == widget.selected,
-                      saving: widget.saving,
-                      onTap: () {
-                        FocusScope.of(context).unfocus();
-                        widget.onSelected(entry);
-                      },
-                    );
-                  },
-                ),
-              ),
-          ],
-        );
-      }),
-    );
+              );
+            }),
+          ),
+          if (!widget.teacher && MediaQuery.viewInsetsOf(context).bottom == 0)
+            Padding(
+                padding: EdgeInsets.fromLTRB(margin, 10, margin, 16),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 56),
+                      backgroundColor: p.accent,
+                      foregroundColor: p.inverse,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22))),
+                  onPressed: active && !widget.saving
+                      ? () => widget.onSelected(selected)
+                      : null,
+                  child: Text(widget.saving ? 'Сохранение…' : 'Продолжить',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700)),
+                )),
+        ]));
   }
 }
 
@@ -199,69 +319,5 @@ class ScheduleLoadError extends StatelessWidget {
         ),
       ),
     ));
-  }
-}
-
-class _EntryTile extends StatelessWidget {
-  const _EntryTile({
-    required this.code,
-    required this.icon,
-    required this.isSelected,
-    required this.saving,
-    required this.onTap,
-  });
-
-  final String code;
-  final IconData icon;
-  final bool isSelected;
-  final bool saving;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = LinearPalette.of(context);
-    final theme = Theme.of(context);
-
-    return LinearSurface(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      borderColor:
-          isSelected ? p.accent.withValues(alpha: 0.6) : p.borderSubtle,
-      elevated: isSelected,
-      onTap: saving ? null : onTap,
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: isSelected ? p.accent : p.textTertiary,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              code,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: p.textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          if (saving && isSelected)
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 1.8),
-            )
-          else
-            Icon(
-              isSelected ? LucideIcons.check : LucideIcons.chevronRight,
-              size: 14,
-              color: isSelected ? p.accent : p.textTertiary,
-            ),
-        ],
-      ),
-    );
   }
 }

@@ -46,9 +46,8 @@ class _LinearSurfaceState extends State<LinearSurface> {
     final radius = widget.radius ?? AppTheme.radiusOf(context);
     final interactive = widget.onTap != null;
     final baseColor = widget.elevated ? p.elevatedSurface : p.surface;
-    final bgColor = interactive && (_pressed || _hovered)
-        ? p.hoverSurface
-        : baseColor;
+    final bgColor =
+        interactive && (_pressed || _hovered) ? p.hoverSurface : baseColor;
     final effectiveBorder = widget.borderColor ??
         (interactive && _hovered ? p.borderStrong : p.borderSubtle);
 
@@ -210,88 +209,47 @@ class LinearSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = LinearPalette.of(context);
-
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: p.borderSubtle, width: 1),
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(children: [
+          for (final segment in segments)
+            Expanded(child: Builder(builder: (context) {
+              final active = selected == segment.value;
+              final color = active ? p.inverse : p.textSecondary;
+              return Semantics(
+                  selected: active,
+                  button: true,
+                  child: Tooltip(
+                      message: segment.tooltip ?? segment.label,
+                      child: InkWell(
+                        onTap: () => onChanged(segment.value),
+                        borderRadius: BorderRadius.circular(18),
+                        child: AnimatedContainer(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : AppTheme.fastDuration,
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                              color: active ? p.accent : Colors.transparent,
+                              borderRadius: BorderRadius.circular(18)),
+                          child: iconOnly && segment.icon != null
+                              ? Icon(segment.icon, color: color, size: 17)
+                              : FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(segment.label,
+                                      style: TextStyle(
+                                          color: color,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700))),
+                        ),
+                      )));
+            })),
+        ]),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final seg in segments)
-            _SegmentButton<T>(
-              segment: seg,
-              active: seg.value == selected,
-              iconOnly: iconOnly,
-              onTap: () => onChanged(seg.value),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SegmentButton<T> extends StatelessWidget {
-  const _SegmentButton({
-    required this.segment,
-    required this.active,
-    required this.iconOnly,
-    required this.onTap,
-  });
-
-  final LinearSegment<T> segment;
-  final bool active;
-  final bool iconOnly;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = LinearPalette.of(context);
-    final fg = active ? p.textPrimary : p.textSecondary;
-
-    Widget inner = AnimatedContainer(
-      duration: AppTheme.fastDuration,
-      curve: Curves.easeOut,
-      padding: EdgeInsets.symmetric(horizontal: iconOnly ? 8 : 10),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: active ? p.elevatedSurface : Colors.transparent,
-        borderRadius: BorderRadius.circular(4.5),
-        border: active
-            ? Border.all(color: p.borderStrong, width: 1)
-            : Border.all(color: Colors.transparent, width: 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (segment.icon != null) ...[
-            Icon(segment.icon, size: 13.5, color: fg),
-            if (!iconOnly) const SizedBox(width: 5),
-          ],
-          if (!iconOnly)
-            Text(
-              segment.label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: fg,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                  ),
-            ),
-        ],
-      ),
-    );
-
-    if (segment.tooltip != null) {
-      inner = Tooltip(message: segment.tooltip!, child: inner);
-    }
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: inner,
     );
   }
 }
@@ -316,11 +274,13 @@ class LinearDropdown<T> extends StatelessWidget {
   const LinearDropdown({
     super.key,
     required this.value,
+    this.selectedLabel,
     required this.options,
     required this.onChanged,
   });
 
   final T value;
+  final String? selectedLabel;
   final List<LinearMenuOption<T>> options;
   final ValueChanged<T> onChanged;
 
@@ -399,30 +359,25 @@ class LinearDropdown<T> extends StatelessWidget {
             ),
           ),
       ],
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(
-          color: p.elevatedSurface,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: p.borderSubtle, width: 1),
-        ),
+      child: SizedBox(
+        height: 44,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
               child: Text(
-                current.label,
+                selectedLabel ?? current.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: p.textPrimary,
-                      fontWeight: FontWeight.w500,
+                      color: p.accent,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ),
             const SizedBox(width: 5),
-            Icon(LucideIcons.chevronDown, size: 13, color: p.textSecondary),
+            Icon(LucideIcons.chevronDown, size: 15, color: p.accent),
           ],
         ),
       ),

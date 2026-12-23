@@ -37,37 +37,18 @@ class TeachersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final teachers = ref.watch(teachersProvider);
     void reload() => ref.invalidate(teachersProvider);
+    final picker = ModalRoute.of(context)?.canPop == true;
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? IconButton(
-                tooltip: 'Назад',
-                icon: const Icon(LucideIcons.chevronLeft, size: 17),
-                onPressed: () => Navigator.of(context).maybePop(),
-              )
-            : null,
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text('Преподаватели', maxLines: 1),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: IconButton(
-              tooltip: 'Обновить список',
-              onPressed: teachers.isLoading ? null : reload,
-              icon: const Icon(LucideIcons.refreshCw, size: 15.5),
-            ),
-          ),
-        ],
-      ),
-      body: SchedulePicker<TeacherRef>(
+        body: SafeArea(
+      bottom: picker,
+      child: SchedulePicker<TeacherRef>(
+        teacher: true,
+        caption: picker ? 'Преподаватель' : 'Расписание НХТК',
+        onBack: picker ? () => Navigator.of(context).maybePop() : null,
         entries: teachers.valueOrNull ?? const [],
         label: (teacher) => teacher.name,
-        title: 'Педагоги',
-        hint: 'Поиск по фамилии…',
-        icon: LucideIcons.user,
+        title: picker ? 'Найди себя' : 'Преподаватели',
+        hint: 'Поиск по фамилии',
         loading: teachers.isLoading,
         retry: reload,
         error: teachers.hasError
@@ -77,7 +58,7 @@ class TeachersScreen extends ConsumerWidget {
           MaterialPageRoute<void>(builder: (_) => _TeacherSchedule(teacher)),
         ),
       ),
-    );
+    ));
   }
 }
 

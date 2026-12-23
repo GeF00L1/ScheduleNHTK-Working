@@ -81,7 +81,9 @@ void main() {
     });
   });
 
-  test('iOS and Android use the same Figma colors and native platform transitions', () {
+  test(
+      'iOS and Android use the same Figma colors and native platform transitions',
+      () {
     final ios = AppTheme.dark(platform: TargetPlatform.iOS);
     final android = AppTheme.dark(platform: TargetPlatform.android);
     expect(ios.scaffoldBackgroundColor, const Color(0xFF17181F));
@@ -92,7 +94,8 @@ void main() {
     expect(ios.platform, TargetPlatform.iOS);
     // Platform transitions come from this SDK, not a version-specific iOS class.
     expect(ios.pageTransitionsTheme.builders[TargetPlatform.iOS], isNotNull);
-    expect(android.pageTransitionsTheme.builders[TargetPlatform.android], isNotNull);
+    expect(android.pageTransitionsTheme.builders[TargetPlatform.android],
+        isNotNull);
     expect(AppTheme.light(platform: TargetPlatform.android).colorScheme.primary,
         const Color(0xFF4056B4));
   });
@@ -199,7 +202,8 @@ void main() {
         ProviderScope(
           overrides: [
             selectedGroupProvider.overrideWith(_TestGroupController.new),
-            nowTickerProvider.overrideWith((ref) => Stream.value(duringLessonMs)),
+            nowTickerProvider
+                .overrideWith((ref) => Stream.value(duringLessonMs)),
             connectivityProvider.overrideWith((ref) => Stream.value(true)),
             dayLessonsProvider(('221', dayKey))
                 .overrideWith((ref) => Stream.value(lessons)),
@@ -213,7 +217,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final titleFinder = find.text('Расписание НХТК');
+      final titleFinder = find.text('Доброе утро!');
       final syncIconFinder = find.byIcon(LucideIcons.refreshCw);
       expect(titleFinder, findsOneWidget);
       expect(syncIconFinder, findsOneWidget);
@@ -221,9 +225,15 @@ void main() {
       final titleCenter = tester.getCenter(titleFinder);
       final syncCenter = tester.getCenter(syncIconFinder);
       expect(syncCenter.dx, greaterThan(titleCenter.dx));
-      expect((titleCenter.dy - syncCenter.dy).abs(), lessThan(0.5));
+      expect((titleCenter.dy - syncCenter.dy).abs(), lessThan(24));
 
-      expect(find.text('Группа 221'), findsOneWidget);
+      expect(find.text('Сейчас'), findsOneWidget);
+      final groupRect = tester.getRect(find.text('Моя группа'));
+      expect(groupRect.top, greaterThan(tester.getBottomLeft(titleFinder).dy));
+      expect(groupRect.bottom,
+          lessThan(tester.getTopLeft(find.text('Сейчас')).dy));
+      expect(find.text('221'), findsOneWidget);
+      expect(find.text('Дальше сегодня'), findsOneWidget);
       expect(find.textContaining('неделя'), findsNothing);
       expect(find.textContaining('Расписание занятий'), findsNothing);
       expect(find.text('Синхронизация расписания'), findsNothing);

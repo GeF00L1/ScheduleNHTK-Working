@@ -4,7 +4,6 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/network/idna.dart';
 import '../../core/ru_dates.dart';
 import '../../core/tz.dart';
 import '../../schedule/models.dart';
@@ -13,15 +12,14 @@ import '../theme.dart';
 import 'linear_ui.dart';
 
 Future<void> showLessonDetails(BuildContext context, Lesson lesson) {
+  final course = Uri.tryParse(lesson.subjectLink ?? '');
   final start = collegeTime(lesson.startMs);
   final dateLabel =
       '${fullDateRu(start.weekday, start.day, start.month)} ${start.year}';
 
   return showLinearDialog<void>(
     context: context,
-    title: lesson.pairNo != null
-        ? 'Пара № ${lesson.pairNo}'
-        : 'Детали занятия',
+    title: lesson.pairNo != null ? 'Пара № ${lesson.pairNo}' : 'Детали занятия',
     subtitle: dateLabel,
     child: _LessonDetailsBody(lesson: lesson),
     actions: [
@@ -29,13 +27,19 @@ Future<void> showLessonDetails(BuildContext context, Lesson lesson) {
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Закрыть'),
       ),
-      if (lesson.subjectLink != null)
+      if (course != null &&
+          course.scheme == 'https' &&
+          course.userInfo.isEmpty &&
+          course.port == 443 &&
+          (course.host == 'nhtk-edu.ru' ||
+              course.host.endsWith('.nhtk-edu.ru')))
         FilledButton.icon(
           onPressed: () async {
-            final uri = Uri.tryParse(normalizeUrlString(lesson.subjectLink!));
-            if (uri == null) return;
             try {
-              await launchUrl(uri, mode: LaunchMode.externalApplication);
+              if (!await launchUrl(course,
+                  mode: LaunchMode.externalApplication)) {
+                throw const FormatException();
+              }
             } catch (_) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -197,9 +201,8 @@ class _PropertyTableRow extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: p.textPrimary,
-                fontFeatures: data.tabular
-                    ? const [FontFeature.tabularFigures()]
-                    : null,
+                fontFeatures:
+                    data.tabular ? const [FontFeature.tabularFigures()] : null,
               ),
             ),
           ),
