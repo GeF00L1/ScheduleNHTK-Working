@@ -4,7 +4,8 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/tz.dart';
@@ -15,7 +16,9 @@ import '../notifications/announcement_overlay.dart';
 import 'lucide_icons.dart';
 import 'responsive.dart';
 import 'screens/group_pick_screen.dart';
-import 'screens/changes_screen.dart';
+import 'screens/home_screen.dart';
+import 'widgets/atom.dart';
+import 'widgets/design_icon.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/teachers_screen.dart';
@@ -50,11 +53,11 @@ class NhtkScheduleApp extends ConsumerWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
               .copyWith(
-                statusBarColor: Colors.transparent,
-                systemNavigationBarColor: LinearPalette.of(context).surface,
-                systemNavigationBarIconBrightness:
-                    dark ? Brightness.light : Brightness.dark,
-              ),
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: LinearPalette.of(context).background,
+            systemNavigationBarIconBrightness:
+                dark ? Brightness.light : Brightness.dark,
+          ),
           child: Stack(fit: StackFit.expand, children: [
             child ?? const SizedBox.shrink(),
             const AnnouncementOverlay(),
@@ -154,7 +157,8 @@ class _SplashError extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(LucideIcons.circleAlert, size: 22, color: p.statusDanger),
+                  Icon(LucideIcons.circleAlert,
+                      size: 22, color: p.statusDanger),
                   const SizedBox(height: 10),
                   Text(
                     'Не удалось запустить приложение',
@@ -184,17 +188,22 @@ class _SplashError extends StatelessWidget {
 }
 
 class _NavItemSpec {
-  const _NavItemSpec({required this.icon, required this.label});
-  final IconData icon;
+  const _NavItemSpec(this.icon, this.label);
+  final String icon;
   final String label;
+
+  Widget glyph(Color color, {required bool active, bool small = false}) =>
+      icon == 'ai'
+          ? NhtkAtom(size: small ? 28 : 40, active: active)
+          : DesignIcon(icon, size: small ? 20 : 24, color: color);
 }
 
 const List<_NavItemSpec> _kNavItems = [
-  _NavItemSpec(icon: LucideIcons.calendar, label: 'Расписание'),
-  _NavItemSpec(icon: LucideIcons.refreshCw, label: 'Изменения'),
-  _NavItemSpec(icon: LucideIcons.graduationCap, label: 'Педагоги'),
-  _NavItemSpec(icon: LucideIcons.sparkles, label: 'AI'),
-  _NavItemSpec(icon: LucideIcons.slidersHorizontal, label: 'Настройки'),
+  _NavItemSpec('home', 'Главная'),
+  _NavItemSpec('schedule', 'Расписание'),
+  _NavItemSpec('ai', 'НХТК AI'),
+  _NavItemSpec('teachers', 'Преподаватели'),
+  _NavItemSpec('settings', 'Настройки'),
 ];
 
 /// Оболочка: компактная боковая панель на широких экранах и лаконичная нижняя панель на мобильных.
@@ -208,6 +217,17 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell>
     with WidgetsBindingObserver {
   int _index = 0;
+  final Set<int> _visited = {0};
+
+  void _select(int index) {
+    if (_index == index) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _visited.add(index);
+      _index = index;
+    });
+  }
+
   String? _lastNetworkSig;
 
   @override
@@ -260,14 +280,23 @@ class _MainShellState extends ConsumerState<MainShell>
     final layout = ScreenLayout.of(context);
     final group = ref.watch(selectedGroupProvider).value;
 
+    final pages = [
+      HomeScreen(onSchedule: () => _select(1)),
+      const ScheduleScreen(),
+      const StudyAssistant(),
+      const TeachersScreen(),
+      const SettingsScreen(),
+    ];
     final stack = IndexedStack(
       index: _index,
-      children: const [
-        ScheduleScreen(),
-        ChangesScreen(),
-        TeachersScreen(),
-        StudyAssistant(),
-        SettingsScreen(),
+      children: [
+        for (var i = 0; i < pages.length; i++)
+          if (_visited.contains(i))
+            TickerMode(
+                enabled: i == _index,
+                child: ExcludeFocus(excluding: i != _index, child: pages[i]))
+          else
+            const SizedBox.shrink(),
       ],
     );
 
@@ -279,7 +308,7 @@ class _MainShellState extends ConsumerState<MainShell>
               selectedIndex: _index,
               extended: layout.extendedRail,
               group: group,
-              onSelect: (i) => setState(() => _index = i),
+              onSelect: _select,
             ),
             Expanded(child: stack),
           ],
@@ -289,10 +318,12 @@ class _MainShellState extends ConsumerState<MainShell>
 
     return Scaffold(
       body: stack,
-      bottomNavigationBar: _LinearBottomBar(
-        selectedIndex: _index,
-        onSelect: (i) => setState(() => _index = i),
-      ),
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : _LinearBottomBar(
+              selectedIndex: _index,
+              onSelect: _select,
+            ),
     );
   }
 }
@@ -435,11 +466,11 @@ class _SidebarTileState extends State<_SidebarTile> {
         child: AnimatedContainer(
           duration: AppTheme.fastDuration,
           curve: Curves.easeOut,
-          height: 32,
+          height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 9),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: active ? p.borderSubtle : Colors.transparent,
               width: 1,
@@ -447,7 +478,7 @@ class _SidebarTileState extends State<_SidebarTile> {
           ),
           child: Row(
             children: [
-              Icon(widget.spec.icon, size: 15, color: iconColor),
+              widget.spec.glyph(iconColor, active: active, small: true),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -469,7 +500,7 @@ class _SidebarTileState extends State<_SidebarTile> {
   }
 }
 
-/// Native platform navigation; the operating system owns status/gesture bars.
+/// Floating five-item navigation. The OS still owns the safe insets.
 class _LinearBottomBar extends StatelessWidget {
   const _LinearBottomBar({required this.selectedIndex, required this.onSelect});
   final int selectedIndex;
@@ -478,33 +509,76 @@ class _LinearBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = LinearPalette.of(context);
-    final items = [
-      for (final item in _kNavItems)
-        BottomNavigationBarItem(icon: Icon(item.icon), label: item.label),
-    ];
-    if (Theme.of(context).platform == TargetPlatform.iOS) {
-      return CupertinoTabBar(
-        currentIndex: selectedIndex,
-        onTap: onSelect,
-        activeColor: p.accent,
-        inactiveColor: p.textSecondary,
-        backgroundColor: p.surface,
-        items: items,
-      );
-    }
-    return NavigationBar(
-      selectedIndex: selectedIndex,
-      labelBehavior: MediaQuery.sizeOf(context).width < 400
-          ? NavigationDestinationLabelBehavior.onlyShowSelected
-          : NavigationDestinationLabelBehavior.alwaysShow,
-      onDestinationSelected: onSelect,
-      backgroundColor: p.surface,
-      indicatorColor: p.accentSubtle,
-      surfaceTintColor: Colors.transparent,
-      destinations: [
-        for (final item in _kNavItems)
-          NavigationDestination(icon: Icon(item.icon), label: item.label),
-      ],
+    final compact = MediaQuery.sizeOf(context).width < 360;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Material(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: compact ? 74 : 82,
+          child: Row(children: [
+            for (var i = 0; i < _kNavItems.length; i++)
+              Expanded(child: Builder(builder: (context) {
+                final item = _kNavItems[i];
+                final active = selectedIndex == i;
+                final color = active ? p.accent : p.textSecondary;
+                return Semantics(
+                  button: true,
+                  selected: active,
+                  label: item.label,
+                  child: InkWell(
+                    onTap: () => onSelect(i),
+                    borderRadius: BorderRadius.circular(23),
+                    child: ExcludeSemantics(
+                        child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                            height: 40,
+                            child: Center(
+                                child: AnimatedContainer(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              width:
+                                  item.icon == 'ai' ? 40 : (compact ? 47 : 55),
+                              height: item.icon == 'ai' ? 40 : 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(22),
+                                color: active && item.icon != 'ai'
+                                    ? p.accentSubtle
+                                    : Colors.transparent,
+                              ),
+                              child: item.glyph(color, active: active),
+                            ))),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(item.label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                      fontSize: 9.5,
+                                      color: color,
+                                      fontWeight: active
+                                          ? FontWeight.w700
+                                          : FontWeight.w500))),
+                        ),
+                      ],
+                    )),
+                  ),
+                );
+              })),
+          ]),
+        ),
+      ),
     );
   }
 }

@@ -58,11 +58,7 @@ class ScheduleClient {
       createHttpClient: () {
         final client = HttpClient()
           ..idleTimeout = const Duration(seconds: 15)
-          ..connectionTimeout = const Duration(seconds: 20)
-          // Принимаем сертификаты любых УЦ (включая НУЦ Минцифры и
-          // самоподписанные сертификаты колледжа) на любых версиях ОС.
-          ..badCertificateCallback =
-              ((X509Certificate cert, String host, int port) => true);
+          ..connectionTimeout = const Duration(seconds: 20);
         return client;
       },
     );
@@ -91,11 +87,18 @@ class ScheduleClient {
   }
 
   Uri _resolveTargetUri(String path) {
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return normalizeUri(Uri.parse(path));
+    return _checkedUri(_baseUri.resolve(path));
+  }
+
+  Uri _checkedUri(Uri uri) {
+    final target = normalizeUri(uri);
+    if (target.scheme != 'https' ||
+        target.host != _baseUri.host ||
+        target.port != _baseUri.port ||
+        target.userInfo.isNotEmpty) {
+      throw ServerError('Недопустимый адрес страницы расписания.');
     }
-    final normalizedPath = path.startsWith('/') ? path : '/$path';
-    return normalizeUri(_baseUri.resolve(normalizedPath));
+    return target.removeFragment();
   }
 
   bool _isTransientDioError(DioException e) {
@@ -174,7 +177,7 @@ class ScheduleClient {
         if (location == null || location.isEmpty) {
           throw ServerError('Некорректное перенаправление с сайта расписания.');
         }
-        currentUri = normalizeUri(currentUri.resolve(location));
+        currentUri = _checkedUri(currentUri.resolve(location));
         continue;
       }
 

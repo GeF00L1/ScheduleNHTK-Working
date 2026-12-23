@@ -113,8 +113,10 @@ class MainActivity : FlutterActivity() {
                         return@setMethodCallHandler
                     }
                     try {
-                        val file = File(path)
-                        if (!file.exists() || file.length() <= 0L) {
+                        val file = File(path).canonicalFile
+                        if (file.parentFile != File(cacheDir, "updates").canonicalFile ||
+                            !file.name.endsWith(".apk", ignoreCase = true) ||
+                            !file.isFile || file.length() <= 0L) {
                             result.error("FILE_NOT_FOUND", "Файл APK не найден", null)
                             return@setMethodCallHandler
                         }

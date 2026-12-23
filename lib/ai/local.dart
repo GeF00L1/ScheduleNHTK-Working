@@ -38,8 +38,18 @@ Future<String?> localAnswer(
       return item['answer'] as String;
     }
   }
+  final end = has('end');
+  final names = q
+      .split(RegExp('[^а-яa-z0-9.-]+'))
+      .map((word) => word.replaceFirst(RegExp(r'\.+$'), ''))
+      .toSet();
   final codes = {group, ...groups}
-      .where((g) => g.isNotEmpty && q.contains(normalize(g)))
+      .where((g) =>
+          g.isNotEmpty &&
+          names.contains(normalize(g)) &&
+          (!RegExp(r'^\d{3}$').hasMatch(g) ||
+              q.contains('групп') ||
+              has('compare')))
       .toList();
   final codePattern = RegExp(r'\b\d{2}\.\d{2}\.\d{1,2}[а-яa-z0-9-]*');
   if (codePattern.allMatches(q).any((m) =>
@@ -69,7 +79,8 @@ Future<String?> localAnswer(
         ? template('changes')
         : 'Изменения · $group\n\n${rows.take(8).map((c) => "${formatDateTimeCollege(c.lessonStartMs)} · ${c.oldText} → ${c.newText}").join("\n\n")}';
   }
-  if (!scheduleWord &&
+  if (!end &&
+      !scheduleWord &&
       !has('schedule') &&
       codes.isEmpty &&
       !RegExp(r'^(где |кто вед|когда пара|\d{3}$)').hasMatch(q)) {
@@ -88,10 +99,16 @@ Future<String?> localAnswer(
                   : 0)
       : '${date[3] ?? today.substring(0, 4)}-${date[2]!.padLeft(2, "0")}-${date[1]!.padLeft(2, "0")}';
   final room = RegExp(r'(?:^|\s)(\d{3})(?:\s|[?!.]|$)').firstMatch(q)?[1];
+  final subject = (rules['subjects'] as Map)
+      .values
+      .map((v) => (v as List).cast<String>())
+      .where((keys) => keys.any(q.contains))
+      .firstOrNull;
   final teacher =
       RegExp(r'(?:преподавател[ья]|педагог|учитель|где)\s+([а-я-]{3,})')
           .firstMatch(q)?[1];
-  final search = teacher != null &&
+  final search = subject == null &&
+      teacher != null &&
       ![
         'пара',
         'будет',
@@ -109,7 +126,9 @@ Future<String?> localAnswer(
       search && codes.isEmpty && teacherLookup != null && !q.startsWith('где ')
           ? await teacherLookup(teacher)
           : null;
-  final span = (search || room != null || next) &&
+  final span = (search || room != null || next || subject != null) &&
+      !current &&
+      !end &&
       date == null &&
       !has('tomorrow') &&
       !q.contains('сегодня');
@@ -120,23 +139,33 @@ Future<String?> localAnswer(
             (span ? l.dayKey.compareTo(today) >= 0 : l.dayKey == day) &&
             (!next || l.startMs > now) &&
             (!current || l.startMs <= now && now < l.endMs) &&
-            (room == null || l.roomsText.contains(room)) &&
+            (subject == null || subject.any(normalize(l.subject).contains)) &&
+            (room == null ||
+                l.roomsText.split(RegExp('[^0-9]+')).contains(room)) &&
             (directory != null ||
                 !search ||
                 normalize(l.teachersText).contains(teacher) ||
                 normalize(l.subject).contains(teacher)))
         .toList()
       ..sort((a, b) => a.startMs.compareTo(b.startMs));
-    final lines = rows.take(next ? 1 : 10).map((l) => [
-          if (span) l.dayKey,
-          '${clock(l.startMs)}–${clock(l.endMs)}',
-          l.subject,
-          if (directory != null && l.groupName != null) l.groupName!,
-          if (l.roomsText.isNotEmpty) 'ауд. ${l.roomsText}',
-          if (l.teachersText.isNotEmpty) l.teachersText
-        ].join(' · '));
+    if (end && rows.isNotEmpty) {
+      final finish = rows.map((l) => l.endMs).reduce((a, b) => a > b ? a : b);
+      output.add('$code · $day\n\n${template("end")} ${clock(finish)}.');
+      continue;
+    }
+    final lines = rows
+        .where((l) => !next || l.startMs == rows.first.startMs)
+        .take(10)
+        .map((l) => [
+              if (span) l.dayKey,
+              '${clock(l.startMs)}–${clock(l.endMs)}',
+              l.subject,
+              if (directory != null && l.groupName != null) l.groupName!,
+              if (l.roomsText.isNotEmpty) 'ауд. ${l.roomsText}',
+              if (l.teachersText.isNotEmpty) l.teachersText
+            ].join(' · '));
     output.add(
-        '$code${span ? "" : " · $day"}\n\n${lines.isEmpty ? template(current ? "noCurrent" : "missing") : lines.join("\n\n")}');
+        '$code${span ? "" : " · $day"}\n\n${lines.isEmpty ? template(current ? "noCurrent" : subject != null ? "englishMissing" : "missing") : lines.join("\n\n")}');
   }
   return '${template("source")}\n\n${output.join("\n\n")}';
 }
