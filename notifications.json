@@ -1,4 +1,12 @@
 {
   "schemaVersion": 1,
-  "announcements": []
+  "announcements": [
+    {
+      "id": "d209105beae74c1994d95f8c754ca3a8",
+      "title": "Телеграмм канал",
+      "body": "Подписывайтесь на телеграмм канал\nhttps:\/\/t.me\/schedulenhtk",
+      "startsAt": "2026-12-28T10:32:26Z",
+      "expiresAt": "2026-12-31T10:32:26Z"
+    }
+  ]
 }
