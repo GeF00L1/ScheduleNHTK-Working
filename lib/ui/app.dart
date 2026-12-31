@@ -25,6 +25,7 @@ import 'screens/teachers_screen.dart';
 import 'screens/study_assistant.dart';
 import 'theme.dart';
 import 'widgets/linear_ui.dart';
+import 'widgets/winter_decoration.dart';
 
 class NhtkScheduleApp extends ConsumerWidget {
   const NhtkScheduleApp({super.key});
@@ -60,12 +61,26 @@ class NhtkScheduleApp extends ConsumerWidget {
           ),
           child: Stack(fit: StackFit.expand, children: [
             child ?? const SizedBox.shrink(),
+            const _SeasonalSnow(),
             const AnnouncementOverlay(),
           ]),
         );
       },
       home: const RootGate(),
     );
+  }
+}
+
+class _SeasonalSnow extends ConsumerWidget {
+  const _SeasonalSnow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(nowTickerProvider.select((value) {
+      final now = collegeTime(value.valueOrNull ?? nowInCollegeTzMs());
+      return showsWinterDecoration(now.month, now.day);
+    }));
+    return enabled ? const WinterSnow() : const SizedBox.shrink();
   }
 }
 
