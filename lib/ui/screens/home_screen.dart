@@ -13,6 +13,7 @@ import '../lucide_icons.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/lesson_card.dart';
+import '../widgets/winter_decoration.dart';
 import '../widgets/page_heading.dart';
 import '../widgets/design_icon.dart';
 import '../widgets/lesson_details.dart';
@@ -73,6 +74,10 @@ class HomeScreen extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 16),
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
+                  if (showsWinterDecoration(now.month, now.day))
+                    Padding(
+                        padding: EdgeInsets.symmetric(horizontal: pad),
+                        child: const WinterDecoration()),
                   Padding(
                       padding: EdgeInsets.symmetric(horizontal: pad),
                       child: PageHeading(
