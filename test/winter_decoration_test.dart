@@ -16,7 +16,7 @@ void main() {
       await tester.pumpWidget(
         MediaQuery(
           data: MediaQueryData(disableAnimations: reduced),
-          child: TickerMode(enabled: active, child: const WinterDecoration()),
+          child: TickerMode(enabled: active, child: const WinterSnow()),
         ),
       );
     }
@@ -28,7 +28,7 @@ void main() {
     await show(reduced: true);
     await tester.pumpAndSettle();
     expect(tester.binding.transientCallbackCount, 0);
-    expect(find.byType(WinterDecoration), findsOneWidget);
+    expect(find.byType(WinterSnow), findsOneWidget);
 
     await show();
     await tester.pump();

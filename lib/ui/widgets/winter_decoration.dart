@@ -7,18 +7,36 @@ import '../theme.dart';
 bool showsWinterDecoration(int month, int day) =>
     (month == 12 && day >= 15) || (month == 1 && day <= 14);
 
-class WinterDecoration extends StatefulWidget {
+class WinterDecoration extends StatelessWidget {
   const WinterDecoration({super.key});
 
   @override
-  State<WinterDecoration> createState() => _WinterDecorationState();
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        child: SizedBox(
+          height: 44,
+          width: double.infinity,
+          child:
+              CustomPaint(painter: _GarlandPainter(LinearPalette.of(context))),
+        ),
+      ),
+    );
+  }
 }
 
-class _WinterDecorationState extends State<WinterDecoration>
+class WinterSnow extends StatefulWidget {
+  const WinterSnow({super.key});
+
+  @override
+  State<WinterSnow> createState() => _WinterSnowState();
+}
+
+class _WinterSnowState extends State<WinterSnow>
     with SingleTickerProviderStateMixin {
   late final AnimationController _snow = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 12),
+    duration: const Duration(seconds: 17),
   );
 
   @override
@@ -43,11 +61,10 @@ class _WinterDecorationState extends State<WinterDecoration>
     final palette = LinearPalette.of(context);
     return ExcludeSemantics(
       child: IgnorePointer(
-        child: SizedBox(
-          height: 44,
-          width: double.infinity,
-          child: RepaintBoundary(
-            child: CustomPaint(painter: _WinterPainter(_snow, palette)),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _SnowPainter(_snow, palette),
           ),
         ),
       ),
@@ -55,10 +72,9 @@ class _WinterDecorationState extends State<WinterDecoration>
   }
 }
 
-class _WinterPainter extends CustomPainter {
-  _WinterPainter(this.snow, this.palette) : super(repaint: snow);
+class _GarlandPainter extends CustomPainter {
+  _GarlandPainter(this.palette);
 
-  final Animation<double> snow;
   final LinearPalette palette;
 
   @override
@@ -99,18 +115,41 @@ class _WinterPainter extends CustomPainter {
             paint);
       }
     }
-    for (var i = 0; i < 16; i++) {
-      final t = (snow.value + i * .381) % 1;
-      final x = (i + .5) / 16 * size.width + math.sin(t * math.pi * 2 + i) * 5;
-      paint.color =
-          palette.accent.withValues(alpha: .56 * math.sin(t * math.pi));
-      canvas.drawCircle(
-          Offset(x, t * size.height), i.isEven ? 1.25 : 1.85, paint);
-    }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_WinterPainter oldDelegate) =>
+  bool shouldRepaint(_GarlandPainter oldDelegate) =>
       oldDelegate.palette != palette;
+}
+
+class _SnowPainter extends CustomPainter {
+  _SnowPainter(this.snow, this.palette) : super(repaint: snow);
+
+  final Animation<double> snow;
+  final LinearPalette palette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    final color = palette.background.computeLuminance() < .5
+        ? const Color(0xFFE7F2FF)
+        : const Color(0xFF6987B6);
+    final count = size.width >= 700 ? 72 : 54;
+    final phases = snow.value;
+    for (var i = 0; i < count; i++) {
+      final depth = (i % 5) / 4;
+      final t = (phases * (i % 7 == 0 ? 2 : 1) + i * .38197) % 1;
+      final x = size.width * ((i * .61803 + .03) % 1) +
+          math.sin(t * math.pi * 2 + i) * (4 + 8 * depth);
+      paint.color = color.withValues(
+        alpha: (.18 + .32 * depth) * math.sin(t * math.pi),
+      );
+      canvas.drawCircle(Offset(x, t * size.height), .9 + 1.6 * depth, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SnowPainter oldDelegate) =>
+      oldDelegate.palette != palette || oldDelegate.snow != snow;
 }
